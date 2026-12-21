@@ -159,6 +159,47 @@ struct MainScreen: Screen {
         archiveScreen.backToMainScreen()
     }
 
+    /// Always-present toolbar item — use it to wait for the main screen itself, rather than the redeem
+    /// button, which only exists once there are redeemable prescriptions.
+    func scanButton(fileID: String = #fileID, file: String = #filePath, line: UInt = #line) -> XCUIElement {
+        button(
+            by: A11y.mainScreen.erxBtnScnPrescription,
+            fileID: fileID,
+            file: file,
+            line: line,
+            checkExistence: false
+        )
+    }
+
+    // MARK: - Push notification consent alert
+
+    /// The app level "Möchten Sie Push Nachrichten empfangen?" dialog shown on the main screen. Not the
+    /// OS permission prompt — that never appears while `PushNotificationRegistrationService` is mocked.
+    ///
+    /// Addressed by its title rather than `app.alerts.firstMatch`: the main screen has other alerts
+    /// (forced update, and the "activate in settings" push variant, which shares its „Nein" button), so
+    /// a loose match could assert against — or tap — the wrong dialog.
+    func consentAlert() -> XCUIElement {
+        app.alerts[L10n.mainTxtPushNotificationsConsentTitle.text]
+    }
+
+    /// The explanatory body text of the consent alert. Matched by predicate rather than by the
+    /// `staticTexts[…]` identifier subscript: that subscript aborts the whole test runner
+    /// (`XCUIElementQuery _predicateWithType:identifier:`) for this string.
+    func consentAlertMessage() -> XCUIElement {
+        consentAlert().staticTexts.element(
+            matching: NSPredicate(format: "label == %@", L10n.mainTxtPushNotificationsConsentMessage.text)
+        )
+    }
+
+    func tapConsentYes() {
+        consentAlert().buttons[L10n.mainBtnPushNotificationsConsentYes.text].tap()
+    }
+
+    func tapConsentNo() {
+        consentAlert().buttons[L10n.mainBtnPushNotificationsConsentNo.text].tap()
+    }
+
     @MainActor
     struct ArchiveScreen: Screen {
         var app: XCUIApplication

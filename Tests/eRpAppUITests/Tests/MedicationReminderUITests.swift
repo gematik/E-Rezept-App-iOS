@@ -336,6 +336,12 @@ final class MedicationReminderUITests: XCTestCase {
         // Turn on toggle->
         reminderSetup.toggleActive()
 
+        // notificationAlertMonitor is not always working if multiple alerts are triggered, so we check here manually
+        if XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts
+            .staticTexts["„E-Rezept“ möchte dir Mitteilungen senden"].exists {
+            XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Erlauben"].tap()
+        }
+
         // Validate Wiederholen is by default unbegrenzt->
         expect(reminderSetup.repetitionDetailsCell().value as? String).to(equal("Täglich"))
 

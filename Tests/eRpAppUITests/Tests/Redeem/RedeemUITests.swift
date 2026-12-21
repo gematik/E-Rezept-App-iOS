@@ -78,7 +78,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         try await redeemScreen
@@ -155,7 +155,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         try await redeemScreen
@@ -180,7 +180,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         redeemScreen.redeemButton().tap()
@@ -212,7 +212,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         redeemScreen.redeemButton().tap()
@@ -254,7 +254,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         try await redeemScreen
@@ -305,7 +305,7 @@ final class RedeemUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         try await redeemScreen

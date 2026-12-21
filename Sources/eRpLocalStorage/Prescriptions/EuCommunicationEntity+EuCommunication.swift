@@ -41,6 +41,7 @@ extension EuCommunicationEntity {
         identifier = euCommunication.id
         orderId = euCommunication.orderId
         isRead = euCommunication.isRead
+        isArchived = euCommunication.isArchived
         self.eventType = eventType
         taskId = euCommunication.taskId
         timestamp = euCommunication.timestamp
@@ -62,12 +63,23 @@ extension EuCommunicationEntity {
         if isRead == false {
             isRead = euCommunication.isRead
         }
+        if let archived = euCommunication.archived {
+            isArchived = archived
+        }
         self.eventType = eventType
         taskId = euCommunication.taskId
         timestamp = euCommunication.timestamp
         countryCode = euCommunication.countryCode
         profile = profileEntity
-        euAccessCode = euAccessCodeEntity
+        // Handle euAccessCode updates carefully to prevent stale data from re-creating
+        if euAccessCodeEntity == nil, let existing = euAccessCode {
+            // Intentionally nil'ing: delete the old entity
+            existing.managedObjectContext?.delete(existing)
+            euAccessCode = nil
+        } else if euAccessCodeEntity != nil, euAccessCode != nil {
+            // Updating an existing access code
+            euAccessCode = euAccessCodeEntity
+        }
     }
 }
 
@@ -88,6 +100,7 @@ extension EuCommunication {
             orderId: entity.orderId,
             timestamp: euAccessCode?.createdAt ?? entity.timestamp,
             isRead: entity.isRead,
+            isArchived: entity.isArchived ? true : nil,
             euAccessCode: euAccessCode,
             profileId: entity.profile?.identifier,
             countryCode: entity.countryCode

@@ -66,6 +66,7 @@ schemes:
         - package: eRpKit/IDPTests
         - package: eRpKit/PharmacyTests
         - package: eRpKit/PushNotificationCryptoTests
+        - package: eRpKit/PushNotificationContentTests
         - package: eRpKit/TrustStoreTests
         - package: eRpKit/VAUClientTests
         - package: eRpKit/AsyncHelpersTests
@@ -125,7 +126,7 @@ packages:
     majorVersion: 14.0.0
   SnapshotTesting:
     url: https://github.com/pointfreeco/swift-snapshot-testing
-    majorVersion: 1.19.2
+    majorVersion: 1.19.4
 settings:
   base:
     # for DISABLE_DIAMOND_PROBLEM_DIAGNOSTIC see: https://developer.apple.com/forums/thread/128806
@@ -197,6 +198,8 @@ targets:
     dependencies:
       - package: eRpKit
         product: PushNotificationCrypto
+      - package: eRpKit
+        product: PushNotificationContent
   EUPrescriptionPreview:
     type: application
     platform: iOS
@@ -211,6 +214,24 @@ targets:
     dependencies:
       - package: eRpKit
         product: FeatureEURedeem
+    scheme:
+      language: de
+      region: DE
+      gatherCoverageData: false
+  CommunicationPreview:
+    type: application
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${GEM_PRODUCT_BUNDLE_IDENTIFIER}.Preview.Communication
+        TARGETED_DEVICE_FAMILY: 1
+    sources:
+      - path: App/Previews/Communication
+        excludes:
+          - "Package.swift"
+    dependencies:
+      - package: eRpKit
+        product: FeatureCommunication
     scheme:
       language: de
       region: DE

@@ -10,6 +10,42 @@
     {% typed type as Type %}
     {% for property in type.variables where property.typeName.isClosure %}
             {{ property.name }}: {
+    {% if property.typeName.closure.returnTypeName.isVoid %}
+    {% if property.typeName.closure.throws %}
+                guard !isRecording else {
+                    do {
+                        try {% if property.typeName.closure.isAsync %}await {% endif %}wrapped.{{ property.name }}({% for parameter in property.typeName.closure.parameters %}${{ forloop.counter0 }}{% if not forloop.last %},{% endif %}{% endfor %})
+                    } catch {
+                        // record the throw as an outcome, otherwise the replayed queue loses this call
+                        Self.mocks.{{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings?.record(.failure(error.localizedDescription))
+                        throw error
+                    }
+                    Self.mocks.{{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings?.record(.succeed)
+                    return
+                }
+    {% else %}
+                guard !isRecording else {
+                    {% if property.typeName.closure.isAsync %}await {% endif %}wrapped.{{ property.name }}({% for parameter in property.typeName.closure.parameters %}${{ forloop.counter0 }}{% if not forloop.last %},{% endif %}{% endfor %})
+                    Self.mocks.{{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings?.record(.succeed)
+                    return
+                }
+    {% endif %}
+                switch Self.mocks.{{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings?.next() {
+    {% if property.typeName.closure.throws %}
+                case .succeed:
+                    return
+                case let .failure(message):
+                    throw SmartMockError.mocked(message)
+    {% else %}
+                // a non-throwing closure cannot surface `failure`, so it degenerates to `succeed`
+                case .succeed, .failure:
+                    return
+    {% endif %}
+                // `nil` (no mock) and `.delegate` both fall through to the wrapped implementation
+                default:
+                    return {% if property.typeName.closure.throws %}try {% endif %}{% if property.typeName.closure.isAsync %}await {% endif %}wrapped.{{ property.name }}({% for parameter in property.typeName.closure.parameters %}${{ forloop.counter0 }}{% if not forloop.last %},{% endif %}{% endfor %})
+                }
+    {% else %}
                 guard !isRecording else {
                     let result = {% if property.typeName.closure.throws %}try {% endif %}{% if property.typeName.closure.isAsync %}await {% endif %}wrapped.{{ property.name }}({% for parameter in property.typeName.closure.parameters %}${{ forloop.counter0 }}{% if not forloop.last %},{% endif %}{% endfor %})
                     Self.mocks.{{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings?.record(result)
@@ -19,6 +55,7 @@
                     return first
                 }
                 return {% if property.typeName.closure.throws %}try {% endif %}{% if property.typeName.closure.isAsync %}await {% endif %}wrapped.{{ property.name }}({% for parameter in property.typeName.closure.parameters %}${{ forloop.counter0 }}{% if not forloop.last %},{% endif %}{% endfor %}){% if property.typeName.closure.returnTypeName.isOptional %} ?? nil {% endif %}
+    {% endif %}
             }{% if not forloop.last %},{% endif %}
     {% endfor %}
 {% endmacro %}
@@ -26,7 +63,11 @@
 {% macro serializationProperties type %}
     {% typed type as Type %}
     {% for property in type.variables where property.typeName.isClosure %}
+        {% if property.typeName.closure.returnTypeName.isVoid %}
+        var {{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings: MockAnswerVoid? = .delegate
+        {% else %}
         var {{ property.name|swiftIdentifier|snakeToCamelCase|lowerFirstLetter }}Recordings: MockAnswer<{{ property.typeName.closure.actualReturnTypeName }}>? = .delegate
+        {% endif %}
     {% endfor %}
 {% endmacro %}
 

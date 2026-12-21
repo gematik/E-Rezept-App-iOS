@@ -83,6 +83,15 @@ public protocol ErxRemoteDataStore {
     func redeem(order: ErxTaskOrder,
                 profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError>
 
+    /// Sends a plain free-text `Communication` to a pharmacy about an already existing order, without
+    /// placing a new redeem request
+    /// - Parameters:
+    ///   - order: Order that contains informations about the task, the pharmacy and the message payload
+    ///   - profileId: The profile to use for the request
+    /// - Returns: The order/message that has been sent
+    func sendCommunication(order: ErxTaskOrder,
+                           profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError>
+
     /// Load All communications of the given profile
     /// - Parameters:
     ///   - referenceDate: `Communication`s with modification date great or equal  `referenceDate` will be listed.

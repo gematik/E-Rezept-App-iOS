@@ -31,6 +31,7 @@ extension ErxTaskCommunicationEntity {
     @NSManaged public var identifier: String?
     @NSManaged public var insuranceId: String?
     @NSManaged public var isRead: Bool
+    @NSManaged public var isArchived: Bool
     @NSManaged public var orderId: String?
     @NSManaged public var payload: String?
     @NSManaged public var profile: String?

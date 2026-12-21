@@ -70,5 +70,11 @@
         "text": "**✅ T-Prescriptions available**\nT-Prescriptions can now be received and displayed correctly. T-Prescriptions are used for certain medicines with special safety requirements.\n\n**⚙️ Settings cleaned up**\nThe profile settings have been revised and made clearer.\n\n**🔐 Login improved**\nRegistration with the insurance app is now faster.\n\n**🛡 Tracking removed**\nWe have removed the tracking tool from the app. No app usage data is being collected anymore.\n\n**♿ More accessibility**\nTexts with explanatory notes can now be read in full even with enlarged font sizes.",
         "timestamp": "2026-07-20T08:00:00.000Z",
         "version": "1.38.0"
+    },
+    {
+        "id": "14",
+        "text": "**🗞️ Push notifications available**\nPush notifications can now be received for various events. These include new e-prescriptions, status changes of redeemed e-prescriptions, or messages from the pharmacy.\n\n**♿ Report barriers**\nAccessibility barriers and issues can now be reported directly through the app. Under \"Settings\" → \"Contact\" → \"Report a barrier,\" you will find instructions on how to report a barrier and can then send a pre-written email to our app team.\n\n**🔑 Health ID is now the preferred login method**\nStarting with this version, logging in with gID is the preferred method.\n\n**📱 iOS 17 will no longer be supported in a future version**\nThis is one of the last versions that supports iOS 17. Please update your device to iOS 18 or later to continue using the app.",
+        "timestamp": "2026-09-21T08:00:00.000Z",
+        "version": "1.39.0"
     }
 ]

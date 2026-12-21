@@ -89,7 +89,7 @@ struct TabContainerView: View {
                         .tag(AppDomain.Destinations.State.orders)
 
                     if communicationsV3Feature {
-                        MessageThreadListView(store: store.scope(state: \.messages, action: \.messages))
+                        CommunicationModuleView(store: store.scope(state: \.messages, action: \.messages))
                             .tabItem {
                                 Label {
                                     Text(L10n.tabTxtMessages)

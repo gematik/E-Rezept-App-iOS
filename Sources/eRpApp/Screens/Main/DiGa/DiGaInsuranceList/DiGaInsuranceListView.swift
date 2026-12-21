@@ -65,7 +65,7 @@ struct DiGaInsuranceListView: View {
                                 HStack {
                                     Image(asset: Asset.InsuranceLogo.imageAsset(for: insurance.telematikId))
                                         .resizable()
-                                        .aspectRatio(contentMode: .fit)
+                                        .scaledToFit()
                                         .frame(width: 42, height: 42)
                                     Text(insurance.name ?? L10n.digaDtlTxtNa.text)
                                 }

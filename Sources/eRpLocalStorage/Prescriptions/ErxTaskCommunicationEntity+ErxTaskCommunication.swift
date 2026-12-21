@@ -44,6 +44,7 @@ extension ErxTaskCommunicationEntity {
         insuranceId = communication.insuranceId
         payload = communication.payloadJSON
         isRead = communication.isRead
+        isArchived = communication.isArchived
         // task relationship is set threw loadAllCommunications call
     }
 }
@@ -59,7 +60,8 @@ extension ErxTask.Communication {
             orderId: entity.orderId,
             timestamp: entity.timestamp ?? "",
             payloadJSON: entity.payload ?? "",
-            isRead: entity.isRead
+            isRead: entity.isRead,
+            isArchived: entity.isArchived ? true : nil
         )
     }
 }

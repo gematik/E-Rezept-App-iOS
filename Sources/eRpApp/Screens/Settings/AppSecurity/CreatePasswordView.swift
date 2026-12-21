@@ -117,6 +117,8 @@ struct CreatePasswordView: View {
                                 .foregroundColor(Colors.systemLabelSecondary)
                         }
                         .textContentType(.newPassword)
+                        // work around modifier for ios 26 dark mode; could become unnecessary in future
+                        .secureFieldAutofillDarkModeFix(text: $store.passwordA)
                         .onSubmit { store.send(.enterButtonTapped) }
                         .padding()
                         .accessibility(identifier: A11y.settings.createPassword.cpwInpPasswordA)
@@ -132,6 +134,8 @@ struct CreatePasswordView: View {
                         .foregroundColor(Colors.systemLabelSecondary)
                 }
                 .textContentType(.newPassword)
+                // work around modifier for ios 26 dark mode; could become unnecessary in future
+                .secureFieldAutofillDarkModeFix(text: $store.passwordB)
                 .onSubmit { store.send(.saveButtonTapped) }
                 .padding()
                 .accessibilityLabel(L10n.cpwTxtPasswordBAccessibility)

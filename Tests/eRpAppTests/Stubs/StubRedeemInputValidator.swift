@@ -27,10 +27,6 @@ import Foundation
 struct StubRedeemInputValidator: RedeemInputValidator {
     var service: RedeemServiceOption = .noService
 
-    func isValid(version _: Int) -> Validity {
-        .valid
-    }
-
     func isValid(name _: String?) -> Validity {
         .valid
     }

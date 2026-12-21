@@ -23,15 +23,12 @@
 import ComposableArchitecture
 import Foundation
 
-/// A reusable domain for displaying iOS version deprecation notices.
+/// A reusable domain for displaying iOS version deprecation notices. Driven by `OSDeprecationManager`
+/// (see ADR-0001): auto-presented once per app version via `MainDomain`, and reopenable anytime via
+/// the `OSDeprecationBannerView`.
 ///
 /// Usage example:
 /// ```swift
-/// // For iOS 16 deprecation
-/// let state = OSDeprecationDomain.forIOSVersion("16")
-/// let store = Store(initialState: state) { OSDeprecationDomain() }
-///
-/// // For iOS 17 deprecation (future use)
 /// let state = OSDeprecationDomain.forIOSVersion("17")
 /// let store = Store(initialState: state) { OSDeprecationDomain() }
 /// ```

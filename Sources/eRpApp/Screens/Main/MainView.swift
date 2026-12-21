@@ -65,10 +65,10 @@ struct MainView: View {
             .demoBanner(isPresented: store.isDemoMode) {
                 store.send(MainDomain.Action.turnOffDemoMode)
             }
-            // Delete this after iOS 16 deprecation
+            // See ADR-0001: banner is stateless (every launch), unlike the once-per-app-version modal
             .osDeprecationBanner(
-                osVersion: "16",
-                isPresented: store.showIOS16DeprecationBanner
+                osVersion: String(ProcessInfo().operatingSystemVersion.majorVersion),
+                isPresented: store.showOSDeprecationBanner
             ) {
                 store.send(.osDeprecationBannerTapped)
             }
@@ -96,8 +96,7 @@ struct MainView: View {
                 }
             }
             .task {
-                // [REQ:BSI-eRp-ePA:O.Arch_10#2] Trigger for the update check
-                await store.send(.checkForForcedUpdates).finish()
+                await store.send(.task).finish()
             }
             .onAppear {
                 // [REQ:BSI-eRp-ePA:O.Arch_6#2,O.Resi_2#2,O.Plat_1#2] trigger device security check

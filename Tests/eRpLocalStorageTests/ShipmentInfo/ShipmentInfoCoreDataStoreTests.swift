@@ -113,11 +113,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         )
     }
 
-    func testFetchShipmentInfoByIdSuccess() {
+    @MainActor
+    func testFetchShipmentInfoByIdSuccess() async {
         let sut = loadShipmentInfoCoreDataStore()
         // given
         let input = shipmentInfo()
-        sut.add(shipmentInfo: input)
+        await sut.add(shipmentInfo: input)
 
         // when we fetch that entity by id
         var receivedFetchResult: ShipmentInfo?
@@ -153,11 +154,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingsSelectedShipmentInfoBeforeSelectionToBeNil() {
+    @MainActor
+    func testFetchingsSelectedShipmentInfoBeforeSelectionToBeNil() async {
         let sut = loadShipmentInfoCoreDataStore()
         let input = shipmentInfo()
         // given an entity is in store while nothing is selected
-        sut.add(shipmentInfo: input)
+        await sut.add(shipmentInfo: input)
 
         var selectedShipmentInfoResults = [ShipmentInfo?]()
         // when subscribing to the selectedShipmentInfo
@@ -175,11 +177,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingsSelectedShipmentInfoAfterSelectionToBeTheValue() {
+    @MainActor
+    func testFetchingsSelectedShipmentInfoAfterSelectionToBeTheValue() async {
         let sut = loadShipmentInfoCoreDataStore()
         let input = shipmentInfo()
         // given the entity is in store and selected
-        sut.add(shipmentInfo: input)
+        await sut.add(shipmentInfo: input)
         sut.set(selectedShipmentInfoId: input.id)
 
         // when subscribing to the selectedShipmentInfo
@@ -198,11 +201,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testSetSelectedShipmentInfoIdToTriggerThePublisher() {
+    @MainActor
+    func testSetSelectedShipmentInfoIdToTriggerThePublisher() async {
         let sut = loadShipmentInfoCoreDataStore()
         let input = shipmentInfo()
         // given the entity to be selected is in store
-        sut.add(shipmentInfo: input)
+        await sut.add(shipmentInfo: input)
 
         var selectedShipmentInfoResults = [ShipmentInfo?]()
         let cancellable = sut.selectedShipmentInfo
@@ -245,7 +249,8 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testListAllShipmentInfos() {
+    @MainActor
+    func testListAllShipmentInfos() async {
         let sut = loadShipmentInfoCoreDataStore()
 
         var receivedListAllShipmentInfoValues = [[ShipmentInfo]]()
@@ -257,21 +262,27 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
             })
 
         let shipmentInfo1 = shipmentInfo()
-        sut.add(shipmentInfo: shipmentInfo1)
+        await sut.add(shipmentInfo: shipmentInfo1)
 
         let shipmentInfo2 = shipmentInfo()
         let shipmentInfo3 = shipmentInfo()
-        sut.add(shipmentInfos: [shipmentInfo2, shipmentInfo3])
+        await sut.add(shipmentInfos: [shipmentInfo2, shipmentInfo3])
 
-        // then there should be only one in store with the updated values
-        expect(receivedListAllShipmentInfoValues.count).toEventually(equal(3))
-        expect(receivedListAllShipmentInfoValues[0].count).to(equal(0))
-        expect(receivedListAllShipmentInfoValues[1].count).to(equal(1))
-        expect(receivedListAllShipmentInfoValues[1].first) == shipmentInfo1
-        expect(receivedListAllShipmentInfoValues[1].count).to(equal(1))
-        expect(receivedListAllShipmentInfoValues[1].first) == shipmentInfo1
-        expect(receivedListAllShipmentInfoValues[2].count).to(equal(3))
-        expect(receivedListAllShipmentInfoValues[2]).to(contain([shipmentInfo1, shipmentInfo2, shipmentInfo3]))
+        // then the store should eventually settle on all three entries.
+        // Note: NSFetchedResultsController can emit more than one update per save (Core Data's
+        // automatic viewContext merge and the store's explicit refreshAllObjects() each trigger
+        // their own notification), so intermediate emission count/order isn't guaranteed here —
+        // only that the first emission (before any adds) is empty and the final one settles correctly.
+        // The whole "did we reach the expected end state" check is folded into one predicate so
+        // there's no gap between the poll matching and a follow-up read where a further spurious
+        // emission could land and invalidate what was just observed.
+        expect(receivedListAllShipmentInfoValues.first?.count).to(equal(0))
+        await expect {
+            let lastValues = receivedListAllShipmentInfoValues.last ?? []
+            return lastValues.count == 3
+                && Set(lastValues.map(\.identifier)) ==
+                Set([shipmentInfo1, shipmentInfo2, shipmentInfo3].map(\.identifier))
+        }.toEventually(beTrue())
 
         cancellable.cancel()
     }
@@ -294,25 +305,28 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testSavingShipmentInfos() {
+    @MainActor
+    func testSavingShipmentInfos() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentInfo1 = shipmentInfo(with: UUID())
         let shipmentInfo2 = shipmentInfo(with: UUID())
-        sut.add(shipmentInfos: [shipmentInfo1, shipmentInfo2])
+        await sut.add(shipmentInfos: [shipmentInfo1, shipmentInfo2])
     }
 
-    func testSavingOneShipmentInfo() {
+    @MainActor
+    func testSavingOneShipmentInfo() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentInfo = shipmentInfo(with: UUID())
-        sut.add(shipmentInfo: shipmentInfo)
+        await sut.add(shipmentInfo: shipmentInfo)
     }
 
-    func testSavingPreviousStoredShipmentInfo() {
+    @MainActor
+    func testSavingPreviousStoredShipmentInfo() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentId = UUID()
         let shipmentInfo = shipmentInfo(with: shipmentId)
         // given a shipmentInfo in store
-        sut.add(shipmentInfo: shipmentInfo)
+        await sut.add(shipmentInfo: shipmentInfo)
 
         let updatedShipment = ShipmentInfo(
             identifier: shipmentId,
@@ -325,7 +339,7 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         )
 
         // when updating the shipment info with the same id
-        sut.add(shipmentInfo: updatedShipment)
+        await sut.add(shipmentInfo: updatedShipment)
 
         var receivedListAllShipmentInfoValues = [[ShipmentInfo]]()
         let cancellable = sut.listAllShipmentInfos()
@@ -344,11 +358,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testDeleteOneShipmentInfo() {
+    @MainActor
+    func testDeleteOneShipmentInfo() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentToDelete = shipmentInfo()
         // given one shipmentInfo in store
-        sut.add(shipmentInfo: shipmentToDelete)
+        await sut.add(shipmentInfo: shipmentToDelete)
 
         // when deleting a stored shipment Info
         var receivedDeleteResults = [ShipmentInfo?]()
@@ -377,12 +392,13 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         expect(receivedListAllShipmentInfosValues.first?.count) == 0
     }
 
-    func testDeleteMultipleShipmentInfos() {
+    @MainActor
+    func testDeleteMultipleShipmentInfos() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentToDelete1 = shipmentInfo()
         let shipmentToDelete2 = shipmentInfo()
         // given two shipmentInfos in store
-        sut.add(shipmentInfos: [shipmentToDelete1, shipmentToDelete2])
+        await sut.add(shipmentInfos: [shipmentToDelete1, shipmentToDelete2])
 
         // when deleting a stored shipment Info
         var receivedDeleteResults = [ShipmentInfo]()
@@ -393,7 +409,7 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
             }, receiveValue: { deletedShipmentInfos in
                 receivedDeleteResults.append(contentsOf: deletedShipmentInfos)
             })
-        expect(receivedDeleteResults.count).toEventually(equal(2))
+        await expect(receivedDeleteResults.count).toEventually(equal(2))
         expect(receivedDeleteResults.first) == shipmentToDelete1
         expect(receivedDeleteResults.last) == shipmentToDelete2
         expect(receivedDeleteCompletions.count).to(equal(1))
@@ -412,11 +428,12 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         expect(receivedListAllShipmentInfosValues.first?.count) == 0
     }
 
-    func testDeletingTheSelectedShipmentInfo() {
+    @MainActor
+    func testDeletingTheSelectedShipmentInfo() async {
         let sut = loadShipmentInfoCoreDataStore()
         let shipmentToDelete = shipmentInfo()
         // given one shipmentInfo in store which is selected
-        sut.add(shipmentInfo: shipmentToDelete)
+        await sut.add(shipmentInfo: shipmentToDelete)
         sut.set(selectedShipmentInfoId: shipmentToDelete.id)
 
         var selectedShipmentInfoResults = [ShipmentInfo?]()
@@ -441,17 +458,18 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
         expect(receivedDeleteResults.count).to(equal(1))
         expect(receivedDeleteResults.first) == shipmentToDelete
 
-        expect(selectedShipmentInfoResults.count).toEventually(equal(2))
+        await expect(selectedShipmentInfoResults.count).toEventually(equal(2))
         // then the selected shipment should return nil
         expect(selectedShipmentInfoResults[1]).to(beNil())
 
         cancellable.cancel()
     }
 
-    func testUpdateShipmentInfoThatIsInStore() throws {
+    @MainActor
+    func testUpdateShipmentInfoThatIsInStore() async throws {
         let sut = loadShipmentInfoCoreDataStore()
         let input = shipmentInfo()
-        sut.add(shipmentInfo: input)
+        await sut.add(shipmentInfo: input)
 
         var receivedUpdateValues = [ShipmentInfo]()
         var expectedResult: ShipmentInfo?
@@ -505,7 +523,8 @@ final class ShipmentInfoCoreDataStoreTests: XCTestCase {
 }
 
 extension ShipmentInfoCoreDataStore {
-    func add(shipmentInfos: [ShipmentInfo]) {
+    @MainActor
+    func add(shipmentInfos: [ShipmentInfo]) async {
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
         var receivedSaveResults = [ShipmentInfo]()
 
@@ -524,7 +543,8 @@ extension ShipmentInfoCoreDataStore {
         cancellable.cancel()
     }
 
-    func add(shipmentInfo: ShipmentInfo) {
+    @MainActor
+    func add(shipmentInfo: ShipmentInfo) async {
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
         var receivedSaveResults = [ShipmentInfo?]()
 
@@ -535,7 +555,7 @@ extension ShipmentInfoCoreDataStore {
                 receivedSaveResults.append(result)
             })
 
-        expect(receivedSaveResults.count).toEventually(equal(1))
+        await expect(receivedSaveResults.count).toEventually(equal(1))
         expect(receivedSaveResults.last) == shipmentInfo
         expect(receivedSaveCompletions.count).to(equal(1))
         expect(receivedSaveCompletions.first) == .finished

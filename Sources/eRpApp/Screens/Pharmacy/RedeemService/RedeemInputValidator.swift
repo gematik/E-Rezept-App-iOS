@@ -25,6 +25,7 @@ import DependenciesMacros
 import eRpKit
 import eRpResources
 import Foundation
+import Sharing
 
 public enum Validity: Equatable {
     case valid
@@ -37,18 +38,16 @@ struct RedeemOrderInputValidator {
 }
 
 extension RedeemOrderInputValidator: DependencyKey {
-    static let liveValue: Self = {
-        @Dependency(\.erxTaskOrderValidator) var erxTaskOrderValidator
+    static let liveValue = Self { option in
+        @Shared(.communicationsV3Feature) var communicationsV3Feature
 
-        return Self { option in
-            switch option {
-            case .erxTaskRepository, .erxTaskRepositoryAvailable:
-                return erxTaskOrderValidator
-            case .noService, .none:
-                return nil
-            }
+        switch option {
+        case .erxTaskRepository, .erxTaskRepositoryAvailable:
+            return ErxTaskOrder.Validator(version: communicationsV3Feature ? .v3 : .v1)
+        case .noService, .none:
+            return nil
         }
-    }()
+    }
 }
 
 extension DependencyValues {
@@ -66,7 +65,6 @@ extension RedeemOrderInputValidator: TestDependencyKey {
 protocol RedeemInputValidator {
     var service: RedeemServiceOption { get }
 
-    func isValid(version: Int) -> Validity
     func isValid(name: String?) -> Validity
     func isValid(street: String?) -> Validity
     func isValid(zip: String?) -> Validity
@@ -94,7 +92,6 @@ protocol RedeemInputValidator {
 
 struct RedeemInputValidatorDependency: DependencyKey {
     // Is initially unimplemented because there is no reasonable default
-    // Use the dependency values from `ErxTaskOrder.Validator` to override
     static let liveValue: RedeemInputValidator = UnimplementedRedeemInputValidator()
     static let previewValue: RedeemInputValidator = DemoRedeemInputValidator()
 }
@@ -121,182 +118,8 @@ extension RedeemInputValidator {
     }
 }
 
-extension ErxTaskOrder {
-    /// Collection of input validation functions for redeem via ErxTaskRepository. Constraints defined in
-    /// [gemILF_PS_eRp]
-    struct Validator: RedeemInputValidator, Equatable {
-        static var maxHintLength = 500
-        static var maxAddressFieldLength = 50
-        static var maxPostcodeFieldLength = 50
-        static var maxNameLength = 100
-        init() {}
-
-        func isValidErxTaskOrderInput( // swiftlint:disable:this function_parameter_count
-            version: Int,
-            redeemOption: RedeemOption,
-            name: String?,
-            address: Address?,
-            hint: String?,
-            phone: String?,
-            mail: String?
-        ) -> Validity {
-            if isValid(version: version) != .valid {
-                return isValid(version: version)
-            }
-            if isValid(name: name) != .valid {
-                return isValid(name: name)
-            }
-            if isValid(address: address) != .valid {
-                return isValid(address: address)
-            }
-            if isValid(hint: hint) != .valid {
-                return isValid(hint: hint)
-            }
-            if isValid(phone: phone) != .valid {
-                return isValid(phone: phone)
-            }
-            if isValid(mail: mail) != .valid {
-                return isValid(mail: mail)
-            }
-            if ifDeliveryOrShipmentThenIsNonEmptyPhoneOrNonEmptyMail(
-                optionType: redeemOption,
-                phone: phone,
-                mail: mail
-            ) != .valid {
-                return ifDeliveryOrShipmentThenIsNonEmptyPhoneOrNonEmptyMail(
-                    optionType: redeemOption,
-                    phone: phone,
-                    mail: mail
-                )
-            }
-
-            return .valid
-        }
-
-        func isValid(version: Int) -> Validity {
-            version == 1 ? .valid : .invalid(L10n.rivTiWrongVersion.text)
-        }
-
-        func isValid(name: String?) -> Validity {
-            (name?.countIsLessOrEqual(Validator.maxNameLength) ?? true) ? .valid :
-                .invalid(L10n.rivTiInvalidName(String(Validator.maxNameLength)).text)
-        }
-
-        func isValid(street: String?) -> Validity {
-            (street?.countIsLessOrEqual(Validator.maxAddressFieldLength) ?? true) ? .valid :
-                .invalid(L10n.rivTiInvalidStreet(String(Validator.maxAddressFieldLength)).text)
-        }
-
-        func isValid(zip: String?) -> Validity {
-            (zip?.countIsLessOrEqual(Validator.maxPostcodeFieldLength) ?? true) ? .valid :
-                .invalid(L10n.rivTiInvalidZip(String(Validator.maxPostcodeFieldLength)).text)
-        }
-
-        func isValid(city: String?) -> Validity {
-            (city?.countIsLessOrEqual(Validator.maxAddressFieldLength) ?? true) ? .valid :
-                .invalid(L10n.rivTiInvalidCity(String(Validator.maxAddressFieldLength)).text)
-        }
-
-        func isValid(hint: String?) -> Validity {
-            (hint?.countIsLessOrEqual(Validator.maxHintLength) ?? true) ? .valid :
-                .invalid(L10n.rivTiInvalidHint(String(Validator.maxHintLength)).text)
-        }
-
-        /// Not specified for ErxTaskOrder
-        func isValid(text _: String?) -> Validity {
-            .valid
-        }
-
-        func isValid(phone: String?) -> Validity {
-            guard let phone, !phone.isEmpty else {
-                return .valid
-            }
-            let types: NSTextCheckingResult.CheckingType = [.phoneNumber]
-            guard let detector = try? NSDataDetector(types: types.rawValue) else { return .valid }
-
-            let range = NSRange(phone.startIndex ..< phone.endIndex, in: phone)
-            let matches = detector.matches(in: phone, options: [], range: range)
-
-            guard matches.count == 1,
-                  let match = matches.first,
-                  match.resultType == .phoneNumber,
-                  match.phoneNumber != nil else {
-                return .invalid(L10n.rivTiInvalidPhone.text)
-            }
-
-            return .valid
-        }
-
-        func isValid(mail: String?) -> Validity {
-            guard let mail, !mail.isEmpty else {
-                return .valid
-            }
-            return mail.isValidEmail ? .valid : .invalid(L10n.rivTiInvalidMail.text)
-        }
-
-        func ifDeliveryOrShipmentThenIsNonEmptyPhoneOrNonEmptyMail(
-            optionType: RedeemOption,
-            phone: String?,
-            mail _: String?
-        ) -> Validity {
-            switch optionType {
-            case .onPremise:
-                return .valid
-            case .delivery, .shipment:
-                guard let phone, !phone.isEmpty else {
-                    return .invalid(L10n.rivTiInvalidMissingContact.text)
-                }
-                return .valid
-            }
-        }
-
-        func onPremiseOrElseIsNonEmptyContactData( // swiftlint:disable:this function_parameter_count
-            optionType: RedeemOption,
-            name: String?,
-            street: String?,
-            zip: String?,
-            city: String?,
-            phone: String?
-        ) -> Bool {
-            switch optionType {
-            case .onPremise:
-                return true
-            case .shipment, .delivery:
-                return isCompleteContactData(name: name, street: street, zip: zip, city: city, phone: phone)
-            }
-        }
-
-        var service: RedeemServiceOption {
-            .erxTaskRepository
-        }
-
-        func isCompleteContactData(name: String?, street: String?, zip: String?, city: String?,
-                                   phone: String?) -> Bool {
-            name != nil && street != nil && zip != nil && city != nil && phone != nil
-        }
-    }
-}
-
-// sourcery: skipUnimplemented
-extension ErxTaskOrder.Validator: DependencyKey {
-    static let liveValue: RedeemInputValidator = ErxTaskOrder.Validator()
-    static let previewValue: RedeemInputValidator = ErxTaskOrder.Validator()
-    static let testValue: RedeemInputValidator = UnimplementedRedeemInputValidator()
-}
-
-extension DependencyValues {
-    var erxTaskOrderValidator: RedeemInputValidator {
-        get { self[ErxTaskOrder.Validator.self] }
-        set { self[ErxTaskOrder.Validator.self] = newValue }
-    }
-}
-
 struct DemoRedeemInputValidator: RedeemInputValidator {
     var service: RedeemServiceOption = .erxTaskRepository
-
-    func isValid(version _: Int) -> Validity {
-        .valid
-    }
 
     func isValid(name _: String?) -> Validity {
         .valid
@@ -358,5 +181,19 @@ extension String {
     var isValidEmail: Bool {
         let emailRegex = "^[^@\\s]+@([^@\\s.]+\\.)+[^@\\s.]+$"
         return NSPredicate(format: "SELF MATCHES %@", emailRegex).evaluate(with: self)
+    }
+
+    var containsOnlyPrintableCharacters: Bool {
+        unicodeScalars.allSatisfy {
+            !CharacterSet.controlCharacters.contains($0)
+                && !CharacterSet.illegalCharacters.contains($0)
+        }
+    }
+
+    var containsURL: Bool {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        else { return false }
+        let range = NSRange(startIndex ..< endIndex, in: self)
+        return detector.firstMatch(in: self, options: [], range: range) != nil
     }
 }

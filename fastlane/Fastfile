@@ -1,3 +1,4 @@
+
 #
 #  Copyright (Change Date see Readme), gematik GmbH
 #
@@ -153,7 +154,7 @@ lane :uitests_ios do |options|
     number_of_retries: 2,
     output_style: 'raw'
   )
-  flaky_note_if_necessary(scan_result: scan_result)
+  flaky_note_if_necessary(scan_result: scan_result) if is_ci
 
   trainer(
     output_directory: "./fastlane/test_output/uitests",
@@ -276,7 +277,7 @@ lane :generate_documentation do |options|
   sh "mkdir -p ../docs/technical"
 
   # docc build
-  sh "cd .. && xcrun xcodebuild -project eRp-App.xcodeproj -derivedDataPath build/docsData -scheme eRpFeatures -destination 'platform=iOS Simulator,name=iPhone 17' -parallelizeTargets docbuild | cd -"
+  sh "cd .. && xcrun xcodebuild -skipMacroValidation -project eRp-App.xcodeproj -derivedDataPath build/docsData -scheme eRpFeatures -destination 'platform=iOS Simulator,name=iPhone 17' -parallelizeTargets docbuild"
 
   paths = schemes.map { |scheme|
     "../build/docsData/Build/Products/Debug-iphonesimulator/#{scheme}.doccarchive"
@@ -867,12 +868,14 @@ end
 lane :build_simulator_archive do |options|
   clear_derived_data(derived_data_path: ENV['GYM_DERIVED_DATA_PATH'])
 
+  # Simulators only get sandbox APNs tokens, so this Release build ships the
+  # development entitlement. No provisioning profile involved (ad-hoc signing).
   gym(
     skip_codesigning: false,
     skip_build_archive: false,
     skip_package_ipa: true,
     archive_path: "./distribution/eRPApp_simulator_#{build_version}.xcarchive",
-    xcargs: "GEMATIK_SOURCE_VERSION=\"#{git_version}\" GEMATIK_BUNDLE_VERSION=\"#{build_version}\" SWIFT_ACTIVE_COMPILATION_CONDITIONS=\"\\$(inherited) ENABLE_DEBUG_VIEW TEST_ENVIRONMENT\"",
+    xcargs: "GEMATIK_SOURCE_VERSION=\"#{git_version}\" GEMATIK_BUNDLE_VERSION=\"#{build_version}\" GEM_APS_ENVIRONMENT=\"development\" SWIFT_ACTIVE_COMPILATION_CONDITIONS=\"\\$(inherited) ENABLE_DEBUG_VIEW TEST_ENVIRONMENT\"",
     destination: "generic/platform=iOS Simulator"
   )
 end
@@ -1067,7 +1070,10 @@ lane :update_localization_internal_messages do |option|
     replace_breaks: false
   )
   for language_code in languages
+    # Messages v1 implementation
     sh "cp ../Sources/eRpApp/Resources_Internal_Messages/#{language_code}.lproj/internal_messages.json ../Sources/eRpApp/Resources/#{language_code.gsub('_', '-')}.lproj/"
+    # Messages v1 + v3 implementation
+    sh "cp ../Sources/eRpApp/Resources_Internal_Messages/#{language_code}.lproj/internal_messages.json ../Sources/FeatureCommunication/Resources/#{language_code.gsub('_', '-')}.lproj/"
   end
   sh "rm -rf ../Sources/eRpApp/Resources_Internal_Messages"
 end

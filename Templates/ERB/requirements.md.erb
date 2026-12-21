@@ -1,8 +1,8 @@
 # Requirements<% sorted_specs.each do |spec_name, afos| %>
 
-## [<%= spec_name %>](https://gemspec.gematik.de/docs/gemSpec/<%= spec_name %>/latest/index.html)<% afos.each do |afo_name, details| %>
+## [<%= spec_name %>](https://gemspec.gematik.de/docs/<%= spec_name.include?("gemF") ? "gemF" : "gemSpec" %>/<%= spec_name %>/latest/index.html)<% afos.each do |afo_name, details| %>
 
-### [<%= afo_name %>](https://gemspec.gematik.de/docs/gemSpec/<%= spec_name %>/latest/index.html#<%= afo_name.sub("../", "") %>)
+### [<%= afo_name %>](https://gemspec.gematik.de/docs/<%= spec_name.include?("gemF") ? "gemF" : "gemSpec" %>/<%= spec_name %>/latest/index.html#<%= afo_name.sub("../", "") %>)
 
 #### Original Requirement
 

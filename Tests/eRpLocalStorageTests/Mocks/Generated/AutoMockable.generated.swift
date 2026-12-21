@@ -109,6 +109,11 @@ public class UserDataStoreMock: UserDataStore {
         set(value) { underlyingReadInternalCommunications = value }
     }
     public var underlyingReadInternalCommunications: (AnyPublisher<[String], Never>)!
+    public var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        get { return underlyingArchivedInternalCommunications }
+        set(value) { underlyingArchivedInternalCommunications = value }
+    }
+    public var underlyingArchivedInternalCommunications: (AnyPublisher<[String], Never>)!
     public var hideWelcomeMessage: AnyPublisher<Bool, Never> {
         get { return underlyingHideWelcomeMessage }
         set(value) { underlyingHideWelcomeMessage = value }
@@ -302,6 +307,23 @@ public class UserDataStoreMock: UserDataStore {
         markInternalCommunicationAsReadMessageIdStringVoidReceivedMessageId = messageId
         markInternalCommunicationAsReadMessageIdStringVoidReceivedInvocations.append(messageId)
         markInternalCommunicationAsReadMessageIdStringVoidClosure?(messageId)
+    }
+
+    //MARK: - setInternalCommunication
+
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount = 0
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidCalled: Bool {
+        return setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount > 0
+    }
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedArguments: (messageId: String, isArchived: Bool)?
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedInvocations: [(messageId: String, isArchived: Bool)] = []
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidClosure: ((String, Bool) -> Void)?
+
+    public func setInternalCommunication(messageId: String, isArchived: Bool) {
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount += 1
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedArguments = (messageId: messageId, isArchived: isArchived)
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedInvocations.append((messageId: messageId, isArchived: isArchived))
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidClosure?(messageId, isArchived)
     }
 
     //MARK: - set

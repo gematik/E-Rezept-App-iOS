@@ -60,7 +60,9 @@ window.addEventListener( 'afterprint', () => {
 <h3 id="<%= afo_name.sub(".", "") %>"><%= afo_name %></h3>
 <% if original_afos[afo_name] %>
 
-<h4>Requirement <a href="https://gemspec.gematik.de/docs/gemSpec/<%= spec_name %>/latest/index.html#<%= afo_name %>">Gemspec Pages</a>:</h4>
+<% if !spec_name.include?("BSI") %>
+<h4>Requirement <a href="https://gemspec.gematik.de/docs/<%= spec_name.include?("gemF") ? "gemF" : "gemSpec" %>/<%= spec_name %>/latest/index.html#<%= afo_name %>">Gemspec Pages</a>:</h4>
+<% end %>
 
 <%= original_afos[afo_name] %>
 

@@ -350,6 +350,7 @@ struct OrderDetailDomain {
                     try await euRedeemService.deleteEuAccessCode(
                         profileId: profileId
                     )
+                    try await erxTaskRepository.revokeConsent(category: .euDispense, profileId: profileId)
                     await send(.response(.euAccessCodeDeletedReceived(.success(true))))
                 } catch let error as EuRedeemServiceError {
                     await send(.response(.euAccessCodeDeletedReceived(.failure(error))))

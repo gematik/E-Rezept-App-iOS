@@ -160,7 +160,8 @@ final class AVSTransactionCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testListAllAVSTransactions() {
+    @MainActor
+    func testListAllAVSTransactions() async {
         let sut = loadAVSTransactionCoreDataStore()
 
         var receivedListAllAVSTransactionValues = [[AVSTransaction]]()
@@ -172,19 +173,19 @@ final class AVSTransactionCoreDataStoreTests: XCTestCase {
             })
 
         let avsTransaction1 = avsTransaction()
-        sut.add(avsTransaction: avsTransaction1)
+        await sut.add(avsTransaction: avsTransaction1)
 
         let avsTransaction2 = avsTransaction()
         let avsTransaction3 = avsTransaction()
-        sut.add(avsTransactions: [avsTransaction2, avsTransaction3])
+        await sut.add(avsTransactions: [avsTransaction2, avsTransaction3])
 
-        // then there should be only one in store with the updated values
-        expect(receivedListAllAVSTransactionValues.count).toEventually(equal(3))
-        expect(receivedListAllAVSTransactionValues[0].count).to(equal(0))
-        expect(receivedListAllAVSTransactionValues[1].count).to(equal(1))
-        expect(receivedListAllAVSTransactionValues[1].first) == avsTransaction1
-        expect(receivedListAllAVSTransactionValues[2].count).to(equal(3))
-        expect(receivedListAllAVSTransactionValues[2]).to(contain([avsTransaction1, avsTransaction2, avsTransaction3]))
+        expect(receivedListAllAVSTransactionValues.first?.count).to(equal(0))
+        await expect {
+            let lastValues = receivedListAllAVSTransactionValues.last ?? []
+            return lastValues.count == 3
+                && Set(lastValues.map(\.transactionID)) ==
+                Set([avsTransaction1, avsTransaction2, avsTransaction3].map(\.transactionID))
+        }.toEventually(beTrue())
 
         cancellable.cancel()
     }
@@ -393,7 +394,49 @@ extension AVSTransactionCoreDataStore {
         cancellable.cancel()
     }
 
+    /// Async overload
+    @MainActor
+    func add(avsTransactions: [AVSTransaction]) async {
+        var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
+        var receivedSaveResults = [AVSTransaction]()
+
+        let cancellable = save(avsTransactions: avsTransactions)
+            .sink(receiveCompletion: { completion in
+                receivedSaveCompletions.append(completion)
+            }, receiveValue: { results in
+                receivedSaveResults.append(contentsOf: results)
+            })
+
+        expect(receivedSaveResults.count).to(equal(avsTransactions.count))
+        expect(receivedSaveResults.last) == avsTransactions.last
+        expect(receivedSaveCompletions.count).to(equal(1))
+        expect(receivedSaveCompletions.first) == .finished
+
+        cancellable.cancel()
+    }
+
     func add(avsTransaction: AVSTransaction) {
+        var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
+        var receivedSaveResults = [AVSTransaction?]()
+
+        let cancellable = save(avsTransaction: avsTransaction)
+            .sink(receiveCompletion: { completion in
+                receivedSaveCompletions.append(completion)
+            }, receiveValue: { result in
+                receivedSaveResults.append(result)
+            })
+
+        expect(receivedSaveResults.count).to(equal(1))
+        expect(receivedSaveResults.last) == avsTransaction
+        expect(receivedSaveCompletions.count).to(equal(1))
+        expect(receivedSaveCompletions.first) == .finished
+
+        cancellable.cancel()
+    }
+
+    /// Async overload
+    @MainActor
+    func add(avsTransaction: AVSTransaction) async {
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
         var receivedSaveResults = [AVSTransaction?]()
 

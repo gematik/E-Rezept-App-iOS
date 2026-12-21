@@ -700,6 +700,7 @@ class SmartMockErxRemoteDataStore: ErxRemoteDataStore, SmartMock {
         deleteTasksProfileIdRecordings = mocks?.deleteTasksProfileIdRecordings ?? .delegate
         markEURedeemableForByPatientAuthorizationProfileIdRecordings = mocks?.markEURedeemableForByPatientAuthorizationProfileIdRecordings ?? .delegate
         redeemOrderProfileIdRecordings = mocks?.redeemOrderProfileIdRecordings ?? .delegate
+        sendCommunicationOrderProfileIdRecordings = mocks?.sendCommunicationOrderProfileIdRecordings ?? .delegate
         listAllCommunicationsAfterForProfileIdRecordings = mocks?.listAllCommunicationsAfterForProfileIdRecordings ?? .delegate
         fetchAuditEventByProfileIdRecordings = mocks?.fetchAuditEventByProfileIdRecordings ?? .delegate
         listAllAuditEventsAfterForProfileIdRecordings = mocks?.listAllAuditEventsAfterForProfileIdRecordings ?? .delegate
@@ -896,6 +897,32 @@ class SmartMockErxRemoteDataStore: ErxRemoteDataStore, SmartMock {
                 .eraseToAnyPublisher()
         } else {
             return wrapped.redeem(
+                    order: order,
+                    profileId: profileId
+            )
+        }
+    }
+
+    var sendCommunicationOrderProfileIdRecordings: MockAnswer<ErxTaskOrder>
+
+    func sendCommunication(order: ErxTaskOrder, profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
+        guard !isRecording else {
+            let result = wrapped.sendCommunication(
+                    order: order,
+                    profileId: profileId
+            )
+                .handleEvents(receiveOutput: { [weak self] value in
+                    self?.sendCommunicationOrderProfileIdRecordings.record(value)
+                })
+                .eraseToAnyPublisher()
+            return result
+        }
+        if let value = sendCommunicationOrderProfileIdRecordings.next() {
+            return Just(value)
+                .setFailureType(to: RemoteStoreError.self)
+                .eraseToAnyPublisher()
+        } else {
+            return wrapped.sendCommunication(
                     order: order,
                     profileId: profileId
             )
@@ -1274,6 +1301,7 @@ class SmartMockErxRemoteDataStore: ErxRemoteDataStore, SmartMock {
         var deleteTasksProfileIdRecordings: MockAnswer<Bool>? = .delegate
         var markEURedeemableForByPatientAuthorizationProfileIdRecordings: MockAnswer<ErxTask?>? = .delegate
         var redeemOrderProfileIdRecordings: MockAnswer<ErxTaskOrder>? = .delegate
+        var sendCommunicationOrderProfileIdRecordings: MockAnswer<ErxTaskOrder>? = .delegate
         var listAllCommunicationsAfterForProfileIdRecordings: MockAnswer<[ErxTask.Communication]>? = .delegate
         var fetchAuditEventByProfileIdRecordings: MockAnswer<ErxAuditEvent?>? = .delegate
         var listAllAuditEventsAfterForProfileIdRecordings: MockAnswer<PagedContent<[ErxAuditEvent]>>? = .delegate
@@ -1298,6 +1326,7 @@ class SmartMockErxRemoteDataStore: ErxRemoteDataStore, SmartMock {
                 "deleteTasksProfileIdRecordings",
                 "markEURedeemableForByPatientAuthorizationProfileIdRecordings",
                 "redeemOrderProfileIdRecordings",
+                "sendCommunicationOrderProfileIdRecordings",
                 "listAllCommunicationsAfterForProfileIdRecordings",
                 "fetchAuditEventByProfileIdRecordings",
                 "listAllAuditEventsAfterForProfileIdRecordings",
@@ -1326,6 +1355,7 @@ class SmartMockErxRemoteDataStore: ErxRemoteDataStore, SmartMock {
                 deleteTasksProfileIdRecordings: deleteTasksProfileIdRecordings,
                 markEURedeemableForByPatientAuthorizationProfileIdRecordings: markEURedeemableForByPatientAuthorizationProfileIdRecordings,
                 redeemOrderProfileIdRecordings: redeemOrderProfileIdRecordings,
+                sendCommunicationOrderProfileIdRecordings: sendCommunicationOrderProfileIdRecordings,
                 listAllCommunicationsAfterForProfileIdRecordings: listAllCommunicationsAfterForProfileIdRecordings,
                 fetchAuditEventByProfileIdRecordings: fetchAuditEventByProfileIdRecordings,
                 listAllAuditEventsAfterForProfileIdRecordings: listAllAuditEventsAfterForProfileIdRecordings,
@@ -1855,6 +1885,7 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
         latestCompatibleModelVersionRecordings = mocks?.latestCompatibleModelVersionRecordings ?? .delegate
         appStartCounterRecordings = mocks?.appStartCounterRecordings ?? .delegate
         readInternalCommunicationsRecordings = mocks?.readInternalCommunicationsRecordings ?? .delegate
+        archivedInternalCommunicationsRecordings = mocks?.archivedInternalCommunicationsRecordings ?? .delegate
         hideWelcomeMessageRecordings = mocks?.hideWelcomeMessageRecordings ?? .delegate
         hideEURedeemInstructionsRecordings = mocks?.hideEURedeemInstructionsRecordings ?? .delegate
     }
@@ -2103,6 +2134,24 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
             return wrapped.readInternalCommunications
         }
     }
+    var archivedInternalCommunicationsRecordings: MockAnswer<[String]>
+
+    var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        guard !isRecording else {
+            return wrapped.archivedInternalCommunications
+                .handleEvents(receiveOutput: { [weak self] value in
+                    self?.archivedInternalCommunicationsRecordings.record(value)
+                })
+                .eraseToAnyPublisher()
+        }
+        if let value = archivedInternalCommunicationsRecordings.next() {
+            return Just(value)
+                .setFailureType(to: Never.self)
+                .eraseToAnyPublisher()
+        } else {
+            return wrapped.archivedInternalCommunications
+        }
+    }
     var hideWelcomeMessageRecordings: MockAnswer<Bool>
 
     var hideWelcomeMessage: AnyPublisher<Bool, Never> {
@@ -2204,6 +2253,13 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
             )
     }
 
+    func setInternalCommunication(messageId: String, isArchived: Bool) {
+        wrapped.setInternalCommunication(
+                    messageId: messageId,
+                    isArchived: isArchived
+            )
+    }
+
     func set(hideWelcomeMessage: Bool) {
         wrapped.set(
                     hideWelcomeMessage: hideWelcomeMessage
@@ -2232,6 +2288,7 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
         var latestCompatibleModelVersionRecordings: MockAnswer<ModelVersion>? = .delegate
         var appStartCounterRecordings: MockAnswer<Int>? = .delegate
         var readInternalCommunicationsRecordings: MockAnswer<[String]>? = .delegate
+        var archivedInternalCommunicationsRecordings: MockAnswer<[String]>? = .delegate
         var hideWelcomeMessageRecordings: MockAnswer<Bool>? = .delegate
         var hideEURedeemInstructionsRecordings: MockAnswer<Bool>? = .delegate
 
@@ -2251,6 +2308,7 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
                 "latestCompatibleModelVersionRecordings",
                 "appStartCounterRecordings",
                 "readInternalCommunicationsRecordings",
+                "archivedInternalCommunicationsRecordings",
                 "hideWelcomeMessageRecordings",
                 "hideEURedeemInstructionsRecordings",
             ]
@@ -2274,6 +2332,7 @@ class SmartMockUserDataStore: UserDataStore, SmartMock {
                 latestCompatibleModelVersionRecordings: latestCompatibleModelVersionRecordings,
                 appStartCounterRecordings: appStartCounterRecordings,
                 readInternalCommunicationsRecordings:readInternalCommunicationsRecordings,
+                archivedInternalCommunicationsRecordings:archivedInternalCommunicationsRecordings,
                 hideWelcomeMessageRecordings:hideWelcomeMessageRecordings,
                 hideEURedeemInstructionsRecordings:hideEURedeemInstructionsRecordings
             )

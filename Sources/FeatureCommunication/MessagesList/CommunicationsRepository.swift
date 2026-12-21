@@ -45,16 +45,26 @@ public struct CommunicationsRepository: Sendable {
         IdentifiedArray<String, EuOrder>,
         Swift.Error
     > = { _ in .finished() }
+
+    /// Sends a free-text message to the pharmacy of an existing `Order`, without placing a new redeem
+    /// request. The message is not persisted locally: on success the server is expected to hand the
+    /// sent communication back on the next `loadAllOrders` refresh.
+    /// - Parameters:
+    ///   - order: The order (thread) the message belongs to. Its `pharmacy` and first `erxTasks` entry
+    ///            provide the recipient/task context.
+    ///   - text: The free-text message content.
+    public var sendCommunication: @Sendable (_ order: Order, _ text: String) async throws -> Void
 }
 
 // MARK: - DependencyKey + DependencyValues
 
 extension CommunicationsRepository: DependencyKey {
-    public static let liveValue: CommunicationsRepository = Self.previewValue
+    public static let liveValue: CommunicationsRepository = Self.defaultValue
 
     public static let defaultValue: CommunicationsRepository = {
         @Dependency(\.erxTaskRepository) var erxTaskRepository
         @Dependency(\.pharmacyRepository) var pharmacyRepository
+        @Dependency(\.uuid) var uuid
 
         return Self(
             loadAllOrders: {
@@ -73,8 +83,13 @@ extension CommunicationsRepository: DependencyKey {
 
                             var orders: IdentifiedArray<String, Order> = IdentifiedArray()
                             for (orderId, communications) in groupedCommunications {
+                                let taskIds = Set(communications.map(\.taskId))
                                 let chargeItems = try await loadChargeItems(
-                                    for: Set(communications.map(\.taskId)),
+                                    for: taskIds,
+                                    erxTaskRepository: erxTaskRepository
+                                )
+                                let erxTasks = try await loadTasks(
+                                    for: taskIds,
                                     erxTaskRepository: erxTaskRepository
                                 )
                                 var pharmacy: PharmacyLocation?
@@ -86,7 +101,8 @@ extension CommunicationsRepository: DependencyKey {
                                         orderId: orderId ?? Order.unknownOrderId,
                                         communications: IdentifiedArray(uniqueElements: communications),
                                         chargeItems: chargeItems,
-                                        pharmacy: pharmacy
+                                        pharmacy: pharmacy,
+                                        erxTasks: erxTasks
                                     )
                                 )
                             }
@@ -145,6 +161,14 @@ extension CommunicationsRepository: DependencyKey {
                         }
                     }
                 }
+            },
+            sendCommunication: { order, text in
+                try await send(
+                    text: text,
+                    for: order,
+                    transactionID: uuid().uuidString,
+                    erxTaskRepository: erxTaskRepository
+                )
             }
         )
     }()
@@ -162,7 +186,8 @@ extension CommunicationsRepository: DependencyKey {
         },
         loadEuOrders: { _ in
             .finished()
-        }
+        },
+        sendCommunication: { _, _ in }
     )
 }
 
@@ -194,6 +219,19 @@ private func loadChargeItems(
     return foundChargeItems
 }
 
+private func loadTasks(
+    for taskIds: Set<ErxTask.ID>,
+    erxTaskRepository: ErxTaskRepository
+) async throws -> [ErxTask] {
+    var foundTasks: [ErxTask] = []
+    for taskId in taskIds {
+        if let task = try await erxTaskRepository.loadLocalTask(taskId, nil).async() {
+            foundTasks.append(task)
+        }
+    }
+    return foundTasks
+}
+
 private func loadAllEuTasks(
     profileId: UUID?,
     erxTaskRepository: ErxTaskRepository
@@ -202,6 +240,37 @@ private func loadAllEuTasks(
     return tasks.filter { task in
         task.isSetEURedeemableByPatient == true
     }
+}
+
+private func send(
+    text: String,
+    for order: Order,
+    transactionID: String,
+    erxTaskRepository: ErxTaskRepository
+) async throws {
+    guard let pharmacy = order.pharmacy else {
+        throw OrdersRepositoryError.missingPharmacy
+    }
+    // swiftlint:disable:next todo
+    // TODO: an `Order` can bundle multiple `erxTasks` (e.g. several prescriptions redeemed
+    // together). We only attach the message to the first task for now; sending one communication
+    // per task needs a product decision on whether/how to fan out (pending team discussion).
+    guard let task = order.erxTasks.first else {
+        throw OrdersRepositoryError.missingTask
+    }
+    guard let accessCode = task.accessCode else {
+        throw OrdersRepositoryError.missingAccessCode
+    }
+
+    let erxTaskOrder = ErxTaskOrder(
+        identifier: order.orderId,
+        erxTaskId: task.id,
+        accessCode: accessCode,
+        telematikId: pharmacy.telematikID,
+        flowType: task.flowType.rawValue,
+        payload: ErxTaskOrder.Payload(communicationType: .text, text: text, transactionID: transactionID)
+    )
+    _ = try await erxTaskRepository.sendCommunication(erxTaskOrder)
 }
 
 // MARK: - Error
@@ -215,6 +284,15 @@ public enum OrdersRepositoryError: Swift.Error, Equatable, LocalizedError {
     case pharmacyRepository(PharmacyRepositoryError)
     @ErrorCode("03")
     case unspecified(error: Swift.Error)
+    /// The order has no pharmacy to send the communication to.
+    @ErrorCode("04")
+    case missingPharmacy
+    /// The order has no task to attach the communication to.
+    @ErrorCode("05")
+    case missingTask
+    /// The task that the communication should be attached to has no access code.
+    @ErrorCode("06")
+    case missingAccessCode
 
     public var errorDescription: String? {
         switch self {
@@ -224,6 +302,12 @@ public enum OrdersRepositoryError: Swift.Error, Equatable, LocalizedError {
             return error.localizedDescription
         case let .unspecified(error: error):
             return error.localizedDescription
+        case .missingPharmacy:
+            return "Missing pharmacy"
+        case .missingTask:
+            return "Missing task"
+        case .missingAccessCode:
+            return "Missing access code"
         }
     }
 
@@ -233,7 +317,10 @@ public enum OrdersRepositoryError: Swift.Error, Equatable, LocalizedError {
             return error.recoverySuggestion
         case let .pharmacyRepository(error):
             return error.recoverySuggestion
-        case .unspecified:
+        case .missingPharmacy,
+             .missingTask,
+             .missingAccessCode,
+             .unspecified:
             return "Please help us and report this error"
         }
     }
@@ -246,6 +333,10 @@ public enum OrdersRepositoryError: Swift.Error, Equatable, LocalizedError {
             lhsError.erpErrorCodeList == rhsError.erpErrorCodeList
         case let (.unspecified(lhsError), .unspecified(rhsError)):
             lhsError.localizedDescription == rhsError.localizedDescription
+        case (.missingPharmacy, .missingPharmacy),
+             (.missingTask, .missingTask),
+             (.missingAccessCode, .missingAccessCode):
+            true
         default:
             false
         }

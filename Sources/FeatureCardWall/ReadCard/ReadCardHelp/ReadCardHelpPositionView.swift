@@ -53,7 +53,7 @@ struct ReadCardHelpPositionView: View {
 
                 Image(asset: Asset.CardReader.cardReadPosition2)
                     .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .scaledToFit()
                     .padding()
             }
         }

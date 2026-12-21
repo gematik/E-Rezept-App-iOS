@@ -65,6 +65,9 @@ See DSFA section 5.6 Verarbeitungsvorgang 4: Rezepte einlösen
 [REQ:gemSpec_eRp_FdV:A_20182] No advertisement or similar is presented in the app. Assigning a prescription to an pharmacy in only possible via the app's pharmacy search. Pharmacy search results are only based on search term and filter criteria set by the user.
 [REQ:gemSpec_eRp_FdV:A_24579] See snapshot test (e.g. 'testPharmacySearch_searchResultSuccess.iPhone8-light.png') or the actual app to verify.
 [REQ:gemSpec_eRp_FdV:A_19183#1] We have no implementation of any sharing mechanism of FD data. 
+[REQ:gemF_PushNotification:A_27184#1] Deactivation of receiving push notifications specifically is done by de-toggling every toggle on the channels subscription view
+[REQ:gemF_PushNotification:A_27612] Active conformation when leaving the FdV via tapping an external link in a notification. Not relevant for our FdV, since we will receive notifications from the FD only and don't expect the notifications to contain external links
+[REQ:gemF_PushNotification:A_27185-01] Noted in DataPrivacy.html notes
 
 [REQ:BSI-eRp-ePA:O.Purp_1#1] The purpose is displayed as part of the Onboarding and can later be viewed from the settings.
 [REQ:BSI-eRp-ePA:O.Purp_3#1] Terms of Use acceptance is required as part of the Onboarding.

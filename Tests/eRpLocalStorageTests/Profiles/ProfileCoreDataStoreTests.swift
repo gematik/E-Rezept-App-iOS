@@ -312,13 +312,14 @@ final class ProfileCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testDeleteProfileWithTasks() throws {
+    @MainActor
+    func testDeleteProfileWithTasks() async throws {
         // given when we store a profile and related tasks and audit events
         let store = loadProfileCoreDataStore()
-        try store.add(profiles: [profileWithTasks])
+        try await store.add(profiles: [profileWithTasks])
         let erxTaskStore = try loadErxCoreDataStore()
         // task and audit events have to be stored separately
-        try erxTaskStore.add(tasks: profileWithTasks.erxTasks)
+        try await erxTaskStore.add(tasks: profileWithTasks.erxTasks)
 
         // when deleting the profile
         var receivedDeleteResults = [Bool]()
@@ -459,13 +460,14 @@ final class ProfileCoreDataStoreTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingProfilesWithTasks() throws {
+    @MainActor
+    func testFetchingProfilesWithTasks() async throws {
         // given
         let profileStore = loadProfileCoreDataStore()
-        try profileStore.add(profiles: [profileWithTasks])
+        try await profileStore.add(profiles: [profileWithTasks])
         let erxTaskStore = try loadErxCoreDataStore()
         // task and audit events have to be stored separately
-        try erxTaskStore.add(tasks: profileWithTasks.erxTasks, profileId: profileWithTasks.identifier)
+        try await erxTaskStore.add(tasks: profileWithTasks.erxTasks, profileId: profileWithTasks.identifier)
 
         // when fetching ...
         var receivedListAllProfileValues = [[Profile]]()
@@ -497,6 +499,31 @@ final class ProfileCoreDataStoreTests: XCTestCase {
 
 extension ProfileCoreDataStore {
     func add(profiles: [Profile]) throws {
+        var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
+        var receivedSaveResults = [Bool]()
+
+        let cancellable = save(profiles: profiles)
+            .sink(receiveCompletion: { completion in
+                receivedSaveCompletions.append(completion)
+            }, receiveValue: { result in
+                receivedSaveResults.append(result)
+            })
+
+        expect(receivedSaveResults.count).to(equal(1))
+        expect(receivedSaveResults.last).to(beTrue())
+        expect(receivedSaveCompletions.count).to(equal(1))
+        expect(receivedSaveCompletions.first) == .finished
+
+        cancellable.cancel()
+    }
+
+    /// Async variant of `add(profiles:)` above — kept as a separate overload (rather than converting
+    /// the original in place) because many other, still-synchronous test functions call the sync
+    /// version and would fail to compile if it were made `async` in place. `@MainActor`-pinned so
+    /// callers that are themselves on the main actor (Core Data isn't safe for concurrent,
+    /// unsynchronized access from a hopped-off background thread) don't leave it for this call.
+    @MainActor
+    func add(profiles: [Profile]) async throws {
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
         var receivedSaveResults = [Bool]()
 

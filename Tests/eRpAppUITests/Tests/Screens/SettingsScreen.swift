@@ -51,4 +51,13 @@ struct SettingsScreen: Screen {
     func tapDemoMode(fileID: String = #fileID, file: String = #filePath, line: UInt = #line) {
         switches(by: A11y.settings.demo.stgTxtDemoMode, fileID: fileID, file: file, line: line).tap()
     }
+
+    /// After `UITEST.RESET` the app creates exactly one profile (`SceneDelegate.sanitizeDatabases`),
+    /// so the profile row identifier is unambiguous.
+    func tapFirstProfile(fileID: String = #fileID, file: String = #filePath,
+                         line: UInt = #line) -> EditProfileScreen {
+        button(by: A11y.settings.profiles.stgBtnProfile, fileID: fileID, file: file, line: line).tap()
+
+        return .init(app: app)
+    }
 }

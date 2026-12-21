@@ -177,6 +177,8 @@ extension Reducer {
             }
 
             dependencies.drawerEvaluation.showDrawerEvaluation = { .none }
+            dependencies.pushNotificationRegistrationService = SmartMocks.shared
+                .smartMockPushNotificationRegistrationService(scenario, isRecording)
             dependencies.bfArMSession = SmartMocks.shared.smartMockBfArMSession(scenario, isRecording)
             dependencies.pharmacyRemoteDataStore = SmartMocks.shared.smartMockPharmacyRemoteDataStore(
                 scenario,
@@ -321,6 +323,26 @@ struct SmartMocks {
         return mock
     }
 
+    // swiftlint:disable:next identifier_name
+    private var smartMockPushNotificationRegistrationService: PushNotificationRegistrationService?
+    mutating func smartMockPushNotificationRegistrationService(
+        _ scenario: Scenario?,
+        _ isRecording: Bool
+    ) -> PushNotificationRegistrationService {
+        if let existingMock = smartMockPushNotificationRegistrationService {
+            return existingMock
+        }
+        @Dependency(\.pushNotificationRegistrationService) var pushNotificationRegistrationService
+        let mock = PushNotificationRegistrationService.smartMock(
+            wrapped: pushNotificationRegistrationService,
+            mocks: scenario?.pushNotificationRegistrationService,
+            isRecording: isRecording
+        )
+        smartMockRegister.register(mock)
+        smartMockPushNotificationRegistrationService = mock
+        return mock
+    }
+
     private var smartMockBfArMSession: BfArMSession?
     mutating func smartMockBfArMSession(_ scenario: Scenario?, _ isRecording: Bool) -> BfArMSession {
         if let existingMock = smartMockBfArMSession {
@@ -346,9 +368,11 @@ struct Scenario {
     var redeemService: SmartMockRedeemService.Mocks?
     var idpSession: SmartMockIDPSession.Mocks?
     var bfArMSession: BfArMSession.Mocks?
+    var pushNotificationRegistrationService: PushNotificationRegistrationService.Mocks?
 }
 
 struct ScenarioLoader {
+    // swiftlint:disable:next function_body_length
     func load(scenario: String) -> Scenario? {
         let fileManager = FileManager.default
 
@@ -391,6 +415,10 @@ struct ScenarioLoader {
             scenarioUrl: scenarioPath,
             with: "BfArMSession"
         )
+        let pushNotificationRegistrationService: PushNotificationRegistrationService.Mocks? = loadMockData(
+            scenarioUrl: scenarioPath,
+            with: "PushNotificationRegistrationService"
+        )
 
         return Scenario(
             userDataStore: userDataStoreMock,
@@ -399,7 +427,8 @@ struct ScenarioLoader {
             erxRemoteDataStore: erxRemoteDataStore,
             redeemService: redeemService,
             idpSession: idpSession,
-            bfArMSession: bfarmSession
+            bfArMSession: bfarmSession,
+            pushNotificationRegistrationService: pushNotificationRegistrationService
         )
     }
 
@@ -807,8 +836,18 @@ import BfArM
 // sourcery:begin: SmartMockStruct
 extension BfArMSession {}
 extension PharmacyRemoteDataStore {}
+extension PushNotificationRegistrationService {}
 // extension ConsentService {}
 // extension EuRedeemService {}
 // sourcery:end
+
+// MARK: - Codable conformances required by generated SmartMocks
+
+// `MockAnswer<T>` requires `T: Codable`, so every mocked member's return type needs a conformance.
+// `RegistrationResult` is `RawRepresentable` with a `String` raw value, so the stdlib supplies
+// `init(from:)`/`encode(to:)` and the conformance can live here rather than in the production file.
+// Types relying on *synthesised* `Codable` (`PusherInfo`, `ChannelState`) cannot — Swift only
+// synthesises in the type's own file, so those conformances sit next to their declarations.
+extension PushNotificationRegistrationService.RegistrationResult: Codable {}
 
 #endif

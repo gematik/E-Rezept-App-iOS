@@ -258,6 +258,9 @@ struct UnimplementedErxRemoteDataStore: ErxRemoteDataStore {
     func redeem(order: ErxTaskOrder, profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
         fatalError("redeem(order:profileId:) has not been implemented")
     }
+    func sendCommunication(order: ErxTaskOrder, profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
+        fatalError("sendCommunication(order:profileId:) has not been implemented")
+    }
     func listAllCommunications(after referenceDate: String?, for profile: ErxTask.Communication.Profile, profileId: UUID) -> AnyPublisher<[ErxTask.Communication], RemoteStoreError> {
         fatalError("listAllCommunications(after:for:profileId:) has not been implemented")
     }
@@ -520,9 +523,6 @@ struct UnimplementedRedeemInputValidator: RedeemInputValidator {
         set(value) { fatalError("") }
     }
 
-    func isValid(version: Int) -> Validity {
-        fatalError("isValid(version:) has not been implemented")
-    }
     func isValid(name: String?) -> Validity {
         fatalError("isValid(name:) has not been implemented")
     }
@@ -749,6 +749,11 @@ class UnimplementedUserDataStore: NSObject, UserDataStore {
         set(value) { fatalError("") }
     }
 
+    var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        get { fatalError("") }
+        set(value) { fatalError("") }
+    }
+
     var hideWelcomeMessage: AnyPublisher<Bool, Never> {
         get { fatalError("") }
         set(value) { fatalError("") }
@@ -801,6 +806,9 @@ class UnimplementedUserDataStore: NSObject, UserDataStore {
     }
     func markInternalCommunicationAsRead(messageId: String) -> Void {
         fatalError("markInternalCommunicationAsRead(messageId:) has not been implemented")
+    }
+    func setInternalCommunication(messageId: String, isArchived: Bool) -> Void {
+        fatalError("setInternalCommunication(messageId:isArchived:) has not been implemented")
     }
     func set(hideWelcomeMessage: Bool) -> Void {
         fatalError("set(hideWelcomeMessage:) has not been implemented")

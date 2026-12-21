@@ -22,8 +22,10 @@
 
 import Combine
 import ComposableArchitecture
+import ConcurrencyExtras
 @testable import eRpFeatures
 import eRpKit
+import eRpStyleKit
 import FeatureCardWall
 import FeatureHelpers
 import IDP
@@ -35,7 +37,10 @@ import XCTest
 final class EditProfileDomainTests: XCTestCase {
     typealias TestStore = TestStoreOf<EditProfileDomain>
 
-    func testStore(for state: EditProfileDomain.State) -> TestStore {
+    func testStore(
+        for state: EditProfileDomain.State,
+        configure: (inout DependencyValues) -> Void = { _ in }
+    ) -> TestStore {
         TestStore(initialState: state) {
             EditProfileDomain()
         } withDependencies: { dependencies in
@@ -48,6 +53,8 @@ final class EditProfileDomainTests: XCTestCase {
             dependencies.profileDataStore = mockProfileDataStore
             dependencies.userDataStore = mockUserDataStore
             dependencies.router = mockRouting
+            dependencies.pushNotificationRegistrationService.deregisterAndPurgeOnProfileDeletion = { _ in }
+            configure(&dependencies)
         }
     }
 
@@ -175,6 +182,54 @@ final class EditProfileDomainTests: XCTestCase {
         mockUsersSessionContainer.userSession = mockUserSession
         mockUserSession.mockUserDataStore = mockUserDataStore
 
+        let deregisteredProfileIds = LockIsolated<[UUID]>([])
+        let sut = testStore(for: Fixtures.profileWithDeleteConfirmation) { dependencies in
+            dependencies.pushNotificationRegistrationService.deregisterAndPurgeOnProfileDeletion = { profileId in
+                deregisteredProfileIds.withValue { $0.append(profileId) }
+            }
+        }
+
+        mockProfileDataStore.listAllProfilesAnyPublisherProfileLocalStoreErrorReturnValue = Just(
+            [
+                Fixtures.erxProfile,
+                ProfilesDomainTests.Fixtures.erxProfileA,
+                ProfilesDomainTests.Fixtures.erxProfileB,
+            ]
+        )
+        .setFailureType(to: LocalStoreError.self)
+        .eraseToAnyPublisher()
+
+        mockUserDataStore.selectedProfileId = Just(nil).eraseToAnyPublisher()
+
+        mockProfileDataStore.deleteProfilesProfileAnyPublisherBoolLocalStoreErrorReturnValue = Just(true)
+            .setFailureType(to: LocalStoreError.self)
+            .eraseToAnyPublisher()
+
+        mockProfileDataStore.fetchProfileByIdentifierProfileIDAnyPublisherProfileLocalStoreErrorReturnValue =
+            Just(Fixtures.erxProfile)
+                .setFailureType(to: LocalStoreError.self)
+                .eraseToAnyPublisher()
+
+        mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverReturnValue = Just(())
+            .eraseToAnyPublisher()
+
+        // Should show a confirmation dialog
+        await sut.send(.destination(.presented(.alert(.confirmDeleteProfile))))
+
+        expect(deregisteredProfileIds.value) == [Fixtures.erxProfile.id]
+
+        expect(self.mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverReceivedInvocations)
+            .to(equal([Fixtures.erxProfile.id]))
+        expect(self.mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverCallsCount)
+            .to(equal(1))
+
+        await sut.receive(.delegate(.close))
+    }
+
+    func testDeleteProfileConfirmationDialogConfirmCancelsMedicationReminders() async {
+        mockUsersSessionContainer.userSession = mockUserSession
+        mockUserSession.mockUserDataStore = mockUserDataStore
+
         let sut = testStore(for: Fixtures.profileWithDeleteConfirmation)
 
         mockProfileDataStore.listAllProfilesAnyPublisherProfileLocalStoreErrorReturnValue = Just(
@@ -193,16 +248,25 @@ final class EditProfileDomainTests: XCTestCase {
             .setFailureType(to: LocalStoreError.self)
             .eraseToAnyPublisher()
 
+        mockProfileDataStore.fetchProfileByIdentifierProfileIDAnyPublisherProfileLocalStoreErrorReturnValue =
+            Just(Fixtures.erxProfileWithMedicationSchedule)
+                .setFailureType(to: LocalStoreError.self)
+                .eraseToAnyPublisher()
+
         mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverReturnValue = Just(())
             .eraseToAnyPublisher()
 
-        // Should show a confirmation dialog
+        let deletedSchedules = LockIsolated([MedicationSchedule]())
+        sut.dependencies.medicationScheduleRepository.delete = { schedules in
+            deletedSchedules.setValue(schedules)
+        }
+
+        // Deleting a profile must cancel and remove any medication reminders belonging to its
+        // tasks - otherwise their already-scheduled OS notifications keep firing for a profile
+        // that no longer exists.
         await sut.send(.destination(.presented(.alert(.confirmDeleteProfile))))
 
-        expect(self.mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverReceivedInvocations)
-            .to(equal([Fixtures.erxProfile.id]))
-        expect(self.mockProfileSecureDataWiper.wipeSecureDataOfProfileIdUUIDAnyPublisherVoidNeverCallsCount)
-            .to(equal(1))
+        await expect(deletedSchedules.value).toEventually(equal([Fixtures.medicationSchedule]))
 
         await sut.receive(.delegate(.close))
     }
@@ -240,6 +304,11 @@ final class EditProfileDomainTests: XCTestCase {
         mockProfileDataStore.deleteProfilesProfileAnyPublisherBoolLocalStoreErrorReturnValue = Just(true)
             .setFailureType(to: LocalStoreError.self)
             .eraseToAnyPublisher()
+
+        mockProfileDataStore.fetchProfileByIdentifierProfileIDAnyPublisherProfileLocalStoreErrorReturnValue =
+            Just(Fixtures.erxProfile)
+                .setFailureType(to: LocalStoreError.self)
+                .eraseToAnyPublisher()
         // Should show a confirmation dialog
         await sut.send(.destination(.presented(.alert(.confirmDeleteProfile))))
 
@@ -273,6 +342,11 @@ final class EditProfileDomainTests: XCTestCase {
         mockProfileDataStore.deleteProfilesProfileAnyPublisherBoolLocalStoreErrorReturnValue = Just(true)
             .setFailureType(to: LocalStoreError.self)
             .eraseToAnyPublisher()
+
+        mockProfileDataStore.fetchProfileByIdentifierProfileIDAnyPublisherProfileLocalStoreErrorReturnValue =
+            Just(Fixtures.erxProfile)
+                .setFailureType(to: LocalStoreError.self)
+                .eraseToAnyPublisher()
         // Should show a confirmation dialog
         await sut.send(.destination(.presented(.alert(.confirmDeleteProfile))))
 
@@ -461,6 +535,33 @@ extension EditProfileDomainTests {
             color: .red,
             lastAuthenticated: nil,
             erxTasks: []
+        )
+
+        static let medicationSchedule = MedicationSchedule(
+            start: .now,
+            end: .distantFuture,
+            title: "Test Reminder",
+            dosageInstructions: "1-0-1",
+            taskId: "task-id-with-medication-schedule",
+            isActive: true,
+            entries: .init()
+        )
+
+        static let erxTaskWithMedicationSchedule = ErxTask(
+            identifier: "task-id-with-medication-schedule",
+            status: .ready,
+            flowType: .pharmacyOnly,
+            medicationSchedule: medicationSchedule
+        )
+
+        static let erxProfileWithMedicationSchedule = Profile(
+            name: "Anna Vetter",
+            identifier: uuid,
+            created: createdA,
+            insuranceId: nil,
+            color: .red,
+            lastAuthenticated: nil,
+            erxTasks: [erxTaskWithMedicationSchedule]
         )
 
         static let erxProfileWithTokenAndDetails = Profile(

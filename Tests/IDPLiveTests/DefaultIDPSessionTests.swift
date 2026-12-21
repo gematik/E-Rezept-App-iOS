@@ -161,7 +161,7 @@ final class DefaultIDPSessionTests: XCTestCase {
     // [REQ:gemSpec_IDP_Frontend:A_20617-01]
     // [REQ:gemSpec_IDP_Frontend:A_20623]
     // [REQ:gemSpec_IDP_Frontend:A_20512#11] Testing the implementation
-    func testLoadDiscoveryDocumentFromRemoteOnInitFailesWhenTrustStoreFailsValidation() throws {
+    func testLoadDiscoveryDocumentFromRemoteOnInitFailesWhenTrustStoreFailsValidation() async throws {
         trustStoreSessionMock.validateEeCertificateX509BoolReturnValue = false
         let idpClientMock = MockIDPClient()
         let issuedDate = try XCTUnwrap(dateFormatter.date(from: "2021-03-16 14:42:03.0000+0000"))
@@ -179,13 +179,13 @@ final class DefaultIDPSessionTests: XCTestCase {
         ) { issuedDate }
 
         expect(storage.discoveryDocumentState).to(beNil())
-        expect(self.trustStoreSessionMock.validateEeCertificateX509BoolCallsCount).toEventually(equal(1))
+        await expect(self.trustStoreSessionMock.validateEeCertificateX509BoolCallsCount).toEventually(equal(1))
     }
 
     // [REQ:gemSpec_IDP_Frontend:A_20617-01]
     // [REQ:gemSpec_IDP_Frontend:A_20623]
     // [REQ:gemSpec_IDP_Frontend:A_20512#12] Testing the implementation
-    func testLoadDiscoveryDocumentFromStorageOnInitFailesWhenTrustStoreThrows() throws {
+    func testLoadDiscoveryDocumentFromStorageOnInitFailesWhenTrustStoreThrows() async throws {
         let trustStoreSessionMock = TrustStoreSessionMock()
         trustStoreSessionMock.validateEeCertificateX509BoolThrowableError = TrustStoreError.invalidOCSPResponse
         let idpClientMock = MockIDPClient()
@@ -202,7 +202,7 @@ final class DefaultIDPSessionTests: XCTestCase {
             extAuthRequestStorage: extAuthRequestStorageMock
         ) { issuedDate }
 
-        expect(storage.discoveryDocumentState).toEventually(beNil())
+        await expect(storage.discoveryDocumentState).toEventually(beNil())
         expect(trustStoreSessionMock.validateEeCertificateX509BoolCallsCount).to(equal(1))
 
         _ = sut

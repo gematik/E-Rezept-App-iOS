@@ -35,49 +35,45 @@ struct PickupCodeView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(spacing: 0) {
-                    if let dmcCode = store.pickupCodeDMC {
-                        DMCView(image: store.dmcImage, dmcCode: dmcCode)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical)
-                    }
-
-                    if let hrCode = store.pickupCodeHR {
-                        HRCodeView(code: hrCode)
-                            .padding(.vertical, 8)
-                    }
-
-                    TitleView(store: store)
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(spacing: 0) {
+                if let dmcCode = store.pickupCodeDMC {
+                    DMCView(image: store.dmcImage, dmcCode: dmcCode)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical)
                 }
-            }
-            .navigationBarItems(trailing: CloseButton { store.send(.delegate(.close)) }
-                .accessibilityIdentifier(A11y.orderDetail.pickupCode.pucBtnClose))
-            .navigationBarTitleDisplayMode(.inline)
-            .introspect(.navigationView(style: .stack),
-                        on: .iOS(.v15, .v16, .v17, .v18, .v26)) { navigationController in
-                let navigationBar = navigationController.navigationBar
-                navigationBar.barTintColor = UIColor(Colors.systemBackground)
-                let navigationBarAppearance = UINavigationBarAppearance()
-                navigationBarAppearance.shadowColor = UIColor(Colors.systemColorClear)
-                navigationBarAppearance.backgroundColor = UIColor(Colors.systemBackground)
-                navigationBar.standardAppearance = navigationBarAppearance
-            }
-            .task {
-                await store.send(.loadMatrixCodeImage(screenSize: UIScreen.main.bounds.size)).finish()
-            }
-            .onAppear {
-                originalBrightness = UIScreen.main.brightness
-            }
-            .onDisappear {
-                if let originalBrightness {
-                    UIScreen.main.brightness = originalBrightness
+
+                if let hrCode = store.pickupCodeHR {
+                    HRCodeView(code: hrCode)
+                        .padding(.vertical, 8)
                 }
+
+                TitleView(store: store)
             }
         }
-        .tint(Colors.primary700)
-        .navigationViewStyle(StackNavigationViewStyle())
+        .navigationBarItems(trailing: CloseButton { store.send(.delegate(.close)) }
+            .accessibilityIdentifier(A11y.orderDetail.pickupCode.pucBtnClose))
+        .navigationBarTitleDisplayMode(.inline)
+        .introspect(.navigationView(style: .stack),
+                    on: .iOS(.v15, .v16, .v17, .v18, .v26)) { navigationController in
+            let navigationBar = navigationController.navigationBar
+            navigationBar.barTintColor = UIColor(Colors.systemBackground)
+            let navigationBarAppearance = UINavigationBarAppearance()
+            navigationBarAppearance.shadowColor = UIColor(Colors.systemColorClear)
+            navigationBarAppearance.backgroundColor = UIColor(Colors.systemBackground)
+            navigationBar.standardAppearance = navigationBarAppearance
+        }
+        .task {
+            await store.send(.loadMatrixCodeImage(screenSize: UIScreen.main.bounds.size)).finish()
+        }
+        .onAppear {
+            originalBrightness = UIScreen.main.brightness
+        }
+        .onDisappear {
+            if let originalBrightness {
+                UIScreen.main.brightness = originalBrightness
+            }
+        }
     }
 
     struct TitleView: View {

@@ -128,7 +128,7 @@ final class MigrationManagerTests: XCTestCase {
     let foregroundQueue: AnySchedulerOf<DispatchQueue> = .immediate
     let backgroundQueue: AnySchedulerOf<DispatchQueue> = .global()
 
-    func testModel4MigrationWithTwoDifferentPatientTasksAndScannedTasks() throws {
+    func testModel4MigrationWithTwoDifferentPatientTasksAndScannedTasks() async throws {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let sut = MigrationManager(
@@ -143,9 +143,9 @@ final class MigrationManagerTests: XCTestCase {
         let erxTaskStore = DefaultErxTaskCoreDataStore(coreDataControllerFactory: factory)
         var tasks = tasksForPatientAnna + tasksForPatientLudger
         tasks.append(scannedTask)
-        try erxTaskStore.add(tasks: tasks)
+        try await erxTaskStore.add(tasks: tasks)
         let communications = tasks.flatMap(\.communications)
-        try erxTaskStore.add(communications: communications)
+        try await erxTaskStore.add(communications: communications)
 
         var receivedCompletions = [Subscribers.Completion<MigrationError>]()
         var receivedResults = [ModelVersion]()
@@ -160,7 +160,7 @@ final class MigrationManagerTests: XCTestCase {
                 receivedResults.append(modelVersion)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .profiles
 
         let profileStore = ProfileCoreDataStore(coreDataControllerFactory: factory,
@@ -177,8 +177,8 @@ final class MigrationManagerTests: XCTestCase {
                 receivedProfileResults.append(profiles)
             })
 
-        expect(receivedProfileResults.count).toEventually(equal(1))
-        expect(receivedProfileResults.first?.count).toEventually(equal(2))
+        await expect(receivedProfileResults.count).toEventually(equal(1))
+        await expect(receivedProfileResults.first?.count).toEventually(equal(2))
 
         guard let firstProfile = receivedProfileResults.first?.first else {
             fail("expected to receive this profile")
@@ -216,13 +216,13 @@ final class MigrationManagerTests: XCTestCase {
             expect(secondProfile.erxTasks).to(contain(tasksForPatientAnna[1].modifyAsExpected()))
         }
 
-        expect(receivedProfileCompletions.count).toEventually(equal(1))
+        await expect(receivedProfileCompletions.count).toEventually(equal(1))
         expect(receivedProfileCompletions.first) == .finished
 
         cancellable.cancel()
     }
 
-    func testModel4MigrationWithoutExistingTasks() {
+    func testModel4MigrationWithoutExistingTasks() async {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let sut = MigrationManager(
@@ -248,7 +248,7 @@ final class MigrationManagerTests: XCTestCase {
             receivedResults.append(modelVersion)
         })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .profiles
 
         let profileStore = ProfileCoreDataStore(coreDataControllerFactory: factory,
@@ -266,8 +266,8 @@ final class MigrationManagerTests: XCTestCase {
                 receivedProfileResults.append(profiles)
             })
 
-        expect(receivedProfileResults.count).toEventually(equal(1))
-        expect(receivedProfileResults.first?.count).toEventually(equal(1))
+        await expect(receivedProfileResults.count).toEventually(equal(1))
+        await expect(receivedProfileResults.first?.count).toEventually(equal(1))
 
         guard let defaultProfile = receivedProfileResults.first?[0] else {
             fail("expected to receive this profile")
@@ -277,13 +277,13 @@ final class MigrationManagerTests: XCTestCase {
         expect(defaultProfile.insuranceId).to(beNil())
         expect(defaultProfile.erxTasks) == []
 
-        expect(receivedProfileCompletions.count).toEventually(equal(1))
+        await expect(receivedProfileCompletions.count).toEventually(equal(1))
         expect(receivedProfileCompletions.first) == .finished
 
         cancellable.cancel()
     }
 
-    func testModel4MigrationWithOnlyScannedTasks() throws {
+    func testModel4MigrationWithOnlyScannedTasks() async throws {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let sut = MigrationManager(
@@ -299,7 +299,7 @@ final class MigrationManagerTests: XCTestCase {
 
         // pre fill database with tasks from two different patients and a scanned task
         let erxTaskStore = DefaultErxTaskCoreDataStore(coreDataControllerFactory: factory)
-        try erxTaskStore.add(tasks: [scannedTask])
+        try await erxTaskStore.add(tasks: [scannedTask])
 
         var receivedCompletions = [Subscribers.Completion<MigrationError>]()
         var receivedResults = [ModelVersion]()
@@ -313,7 +313,7 @@ final class MigrationManagerTests: XCTestCase {
             receivedResults.append(modelVersion)
         })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .profiles
 
         let profileStore = ProfileCoreDataStore(coreDataControllerFactory: factory,
@@ -330,8 +330,8 @@ final class MigrationManagerTests: XCTestCase {
                 receivedProfileResults.append(profiles)
             })
 
-        expect(receivedProfileResults.count).toEventually(equal(1))
-        expect(receivedProfileResults.first?.count).toEventually(equal(1))
+        await expect(receivedProfileResults.count).toEventually(equal(1))
+        await expect(receivedProfileResults.first?.count).toEventually(equal(1))
 
         guard let defaultProfile = receivedProfileResults.first?[0] else {
             fail("expected to receive this profile")
@@ -341,13 +341,13 @@ final class MigrationManagerTests: XCTestCase {
         expect(defaultProfile.insuranceId).to(beNil())
         expect(defaultProfile.erxTasks) == [scannedTask]
 
-        expect(receivedProfileCompletions.count).toEventually(equal(1))
+        await expect(receivedProfileCompletions.count).toEventually(equal(1))
         expect(receivedProfileCompletions.first) == .finished
 
         cancellable.cancel()
     }
 
-    func testMigrationFromVersion4ToVersion5WithoutAuditEvents() {
+    func testMigrationFromVersion4ToVersion5WithoutAuditEvents() async {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let sut = MigrationManager(
@@ -371,13 +371,13 @@ final class MigrationManagerTests: XCTestCase {
             receivedResults.append(modelVersion)
         })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .auditEventsInProfile
 
         cancellable.cancel()
     }
 
-    func testMigrationFromVersion4ToVersion5WithAuditEvents() {
+    func testMigrationFromVersion4ToVersion5WithAuditEvents() async {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let erxTaskStore = DefaultErxTaskCoreDataStore(coreDataControllerFactory: factory,
@@ -403,13 +403,13 @@ final class MigrationManagerTests: XCTestCase {
                 receivedResults.append(modelVersion)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .auditEventsInProfile
 
         cancellable.cancel()
     }
 
-    func testMigrationFromVersion5ToVersion6WithPKVProfiles() throws {
+    func testMigrationFromVersion5ToVersion6WithPKVProfiles() async throws {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let erxTaskStore = DefaultErxTaskCoreDataStore(coreDataControllerFactory: factory,
@@ -456,7 +456,7 @@ final class MigrationManagerTests: XCTestCase {
                 receivedResults.append(modelVersion)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.first) == .pKV
 
         var receivedProfileCompletions = [Subscribers.Completion<LocalStoreError>]()
@@ -469,8 +469,8 @@ final class MigrationManagerTests: XCTestCase {
                 receivedProfileResults.append(profiles)
             })
 
-        expect(receivedProfileResults.count).toEventually(equal(1))
-        expect(receivedProfileResults.first?.count).toEventually(equal(3))
+        await expect(receivedProfileResults.count).toEventually(equal(1))
+        await expect(receivedProfileResults.first?.count).toEventually(equal(3))
 
         guard let profiles = receivedProfileResults.first?.sorted(by: { $0.name < $1.name }) else { return }
 
@@ -493,7 +493,7 @@ final class MigrationManagerTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testMigrationFromVersion6ToVersion7OnboardingDate() {
+    func testMigrationFromVersion6ToVersion7OnboardingDate() async {
         let userDataStore = UserDataStoreMock()
         let factory = loadFactory()
         let erxTaskStore = DefaultErxTaskCoreDataStore(coreDataControllerFactory: factory,
@@ -511,7 +511,7 @@ final class MigrationManagerTests: XCTestCase {
         var receivedResults = [ModelVersion]()
         let now = Date()
 
-        withDependencies { dependencies in
+        await withDependencies { dependencies in
             dependencies.date = .constant(now)
         } operation: {
             let cancellable =
@@ -525,10 +525,10 @@ final class MigrationManagerTests: XCTestCase {
                     receivedResults.append(modelVersion)
                 })
 
-            expect(receivedResults.count).toEventually(equal(1))
+            await expect(receivedResults.count).toEventually(equal(1))
             expect(receivedResults.first) == .onboardingDate
 
-            expect(userDataStore.setOnboardingDateDateVoidCallsCount).toEventually(equal(1))
+            await expect(userDataStore.setOnboardingDateDateVoidCallsCount).toEventually(equal(1))
             expect(userDataStore.setOnboardingDateDateVoidCalled).to(beTrue())
 
             cancellable.cancel()

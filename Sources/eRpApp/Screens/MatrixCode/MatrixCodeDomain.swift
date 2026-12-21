@@ -207,7 +207,7 @@ struct MatrixCodeDomain {
                 // Generate single images (1 task per code)
                 let singleTasks = state.erxTasks.map { [$0] }
 
-                return .merge(
+                return .concatenate(
                     .run { send in
                         var images: IdentifiedArrayOf<State.IdentifiedImage> = []
                         do {

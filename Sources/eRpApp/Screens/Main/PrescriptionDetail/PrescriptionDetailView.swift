@@ -347,7 +347,8 @@ extension PrescriptionDetailDomain.State {
     }
 
     var medicationReminderState: String {
-        if prescription.erxTask.medicationSchedule?.isActive == true {
+        // The reminder can only fire when notifications are authorized; while they are not, it reads as "off".
+        if prescription.erxTask.medicationSchedule?.isActive == true, !notificationsDisabled {
             return L10n.prscDtlTxtMedicationReminderOn.text
         } else {
             return L10n.prscDtlTxtMedicationReminderOff.text

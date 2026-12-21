@@ -70,5 +70,11 @@
         "text": "**✅ Reçeteli ilaçlar mevcuttur**\nT-Reçeteleri artık doğru şekilde alınabiliyor ve görüntülenebiliyor. T-Reçeteleri, özel güvenlik gereksinimleri olan bazı ilaçlar için kullanılır.\n\n**⚙️ Ayarlar temizlendi**\nProfil ayarları gözden geçirildi ve daha anlaşılır hale getirildi.\n\n**🔐 Giriş işlemi iyileştirildi**\nSigorta uygulamasına kayıt olmak artık daha hızlı.\n\n**🛡 Takip kaldırıldı**\nUygulamadan izleme aracını kaldırdık. Artık uygulama kullanım verileri toplanmıyor.\n\n**♿ Daha fazla erişilebilirlik**\nAçıklayıcı notlar içeren metinler artık büyütülmüş yazı tiplerinde bile tam olarak okunabiliyor.",
         "timestamp": "2026-07-20T08:00:00.000Z",
         "version": "1.38.0"
+    },
+    {
+        "id": "14",
+        "text": "**🗞️ Anlık bildirimler mevcut**\nArtık çeşitli olaylar için anlık bildirimler alınabiliyor. Bunlar arasında yeni elektronik reçeteler, kullanılmış elektronik reçetelerin durum değişiklikleri veya eczaneden gelen mesajlar yer alıyor.\n\n**♿ Engelleri bildirin**\nErişilebilirlik engelleri ve sorunları artık doğrudan uygulama üzerinden bildirilebilir. \"Ayarlar\" → \"İletişim\" → \"Engel bildir\" bölümünde, bir sorunu nasıl bildireceğinize dair talimatları bulabilir ve ardından uygulama ekibimize önceden hazırlanmış bir e-posta gönderebilirsiniz.\n\n**🔑 Artık tercih edilen giriş yöntemi Sağlık Kimliği'dir**\nBu sürümden itibaren, gID ile giriş yapmak tercih edilen yöntemdir.\n\n**📱 iOS 17, gelecekteki sürümlerde artık desteklenmeyecektir.**\nBu, iOS 17'yi destekleyen son sürümlerden biridir. Uygulamayı kullanmaya devam etmek için lütfen cihazınızı iOS 18 veya daha yeni bir sürüme güncelleyin.",
+        "timestamp": "2026-09-21T08:00:00.000Z",
+        "version": "1.39.0"
     }
 ]

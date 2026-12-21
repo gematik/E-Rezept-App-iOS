@@ -103,6 +103,13 @@ public struct ErxTaskRepository: Sendable {
     /// - Returns: The `ErxTaskOrder` that has been redeemed or throws a `ErxRepositoryError`
     public var redeem: @Sendable (_ order: ErxTaskOrder) async throws -> ErxTaskOrder
 
+    /// Sends a plain free-text `Communication` to a pharmacy about an already existing order, without
+    /// placing a new redeem request.
+    /// - Parameter order: Order that contains the task/pharmacy the message is sent to as well as the message
+    ///                     payload (with `communicationType == .text`)
+    /// - Returns: The `ErxTaskOrder` that has been sent or throws a `ErxRepositoryError`
+    public var sendCommunication: @Sendable (_ order: ErxTaskOrder) async throws -> ErxTaskOrder
+
     /// Load All communications of the given profile
     /// - Returns: Array of all unread loaded `ErxTaskCommunication` sorted by timestamp
     /// - Parameter profile: Filters for the passed profile type

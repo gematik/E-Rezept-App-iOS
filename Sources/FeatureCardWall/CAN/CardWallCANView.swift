@@ -91,7 +91,7 @@ public struct CardWallCANView: View {
                             Spacer()
                             Image(asset: Asset.CardWall.cardwallCardWithArrow)
                                 .resizable()
-                                .aspectRatio(contentMode: .fit)
+                                .scaledToFit()
                                 .frame(maxWidth: 343, maxHeight: 215, alignment: .center)
                                 .accessibility(identifier: A11y.cardWall.canInput.cdwImgCanCard)
                                 .accessibility(removeTraits: .isImage)

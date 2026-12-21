@@ -78,7 +78,7 @@ struct AppStartDomain {
                             )
                         ),
                         orders: OrdersDomain.State(communicationMessage: Shared(value: [])),
-                        messages: MessageThreadListDomain.State(),
+                        messages: CommunicationModuleDomain.State(),
                         settings: .init(),
                         unreadOrderMessageCount: 0,
                         unreadInternalCommunicationCount: 0
@@ -111,7 +111,7 @@ struct AppStartDomain {
                             )
                         ),
                         orders: OrdersDomain.State(communicationMessage: Shared(value: [])),
-                        messages: MessageThreadListDomain.State(),
+                        messages: CommunicationModuleDomain.State(),
                         settings: .init(),
                         unreadOrderMessageCount: 0,
                         unreadInternalCommunicationCount: 0

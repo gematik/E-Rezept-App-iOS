@@ -127,6 +127,19 @@ public protocol UserDataStore: AnyObject {
     /// - Parameter messageId: id of an internal message that got displayed
     func markInternalCommunicationAsRead(messageId: String)
 
+    /// Publisher that returns all the ids of internal messages the user marked as completed
+    ///
+    /// Internal messages come from a bundled file rather than the database, so unlike order
+    /// communications their archived state has to live here.
+    var archivedInternalCommunications: AnyPublisher<[String], Never> { get }
+
+    /// Marks an internal message as completed or open again
+    /// The new value is published through `archivedInternalCommunications`
+    /// - Parameters:
+    ///   - messageId: id of the internal message
+    ///   - isArchived: `true` to mark it as completed, `false` to reopen it
+    func setInternalCommunication(messageId: String, isArchived: Bool)
+
     /// Indicates if the internal communication welcome message should be displayed
     var hideWelcomeMessage: AnyPublisher<Bool, Never> { get }
 

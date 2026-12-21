@@ -119,7 +119,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                                     flowType: ErxTask.FlowType.pharmacyOnly,
                                     lastModified: "2021-07-20T10:55:04+02:00")
 
-    func testSaveTasks() throws {
+    @MainActor
+    func testSaveTasks() async throws {
         let store = loadErxCoreDataStore()
         let task = ErxTask(
             identifier: "id",
@@ -127,19 +128,20 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             flowType: ErxTask.FlowType.pharmacyOnly,
             accessCode: "access"
         )
-        try store.add(tasks: [task])
+        try await store.add(tasks: [task])
 
-        _ = try awaitPublisher(store.delete(tasks: [task], in: nil))
+        _ = try await awaitPublisher(store.delete(tasks: [task], in: nil))
     }
 
-    func testSavingTaskWithAllPropertiesSet() throws {
+    @MainActor
+    func testSavingTaskWithAllPropertiesSet() async throws {
         let store = loadErxCoreDataStore()
         // given
         let taskToFetch = ErxTask.Fixtures.taskWithAllFieldsFilled
         // medication dispenses must be stored before tasks
-        try store.add(medicationDispenses: taskToFetch.medicationDispenses)
-        try store.add(tasks: [taskToFetch])
-        try store.add(communications: taskToFetch.communications)
+        try await store.add(medicationDispenses: taskToFetch.medicationDispenses)
+        try await store.add(tasks: [taskToFetch])
+        try await store.add(communications: taskToFetch.communications)
 
         // when
         var receivedFetchResult: ErxTask?
@@ -151,13 +153,14 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedFetchResult).toEventually(nodiff(taskToFetch))
+        await expect(receivedFetchResult).toEventually(nodiff(taskToFetch))
 
         cancellable.cancel()
-        _ = try awaitPublisher(store.delete(tasks: [taskToFetch], in: nil))
+        _ = try await awaitPublisher(store.delete(tasks: [taskToFetch], in: nil))
     }
 
-    func testUpdatingPreviouslySavedTask() throws {
+    @MainActor
+    func testUpdatingPreviouslySavedTask() async throws {
         let store = loadErxCoreDataStore()
         let task = ErxTask(
             identifier: "id",
@@ -165,7 +168,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             flowType: ErxTask.FlowType.pharmacyOnly,
             accessCode: "access"
         )
-        try store.add(tasks: [task])
+        try await store.add(tasks: [task])
 
         let updatedTask = ErxTask(
             identifier: "id",
@@ -175,7 +178,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         )
 
         // when updating a previously saved task with same id
-        try store.add(tasks: [updatedTask])
+        try await store.add(tasks: [updatedTask])
 
         var receivedListAllTasksValues = [[ErxTask]]()
         let cancellable = store.listAllTasks(of: nil)
@@ -186,7 +189,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then there should be only one in store with the updated values
-        expect(receivedListAllTasksValues.count).toEventually(equal(1))
+        await expect(receivedListAllTasksValues.count).toEventually(equal(1))
         expect(receivedListAllTasksValues[0].count).to(equal(1))
         let result = receivedListAllTasksValues[0].first
         expect(result) == updatedTask
@@ -194,7 +197,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testSaveTasksWithFailingLoadingDatabase() {
+    @MainActor
+    func testSaveTasksWithFailingLoadingDatabase() async {
         let factory = CoreDataControllerFactory(databaseUrl: { self.databaseFile },
                                                 loadCoreDataController: { throw LocalStoreError.notImplemented })
         let store = DefaultErxTaskCoreDataStore(
@@ -215,17 +219,18 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedSaveResults.append(result)
             })
 
-        expect(receivedSaveResults.count).toEventually(equal(0))
-        expect(receivedSaveCompletions.count).toEventually(equal(1))
+        await expect(receivedSaveResults.count).toEventually(equal(0))
+        await expect(receivedSaveCompletions.count).toEventually(equal(1))
 
         cancellable.cancel()
     }
 
-    func testFetchTaskByIdCodeSuccess() throws {
+    @MainActor
+    func testFetchTaskByIdCodeSuccess() async throws {
         let store = loadErxCoreDataStore()
         // given
         let taskToFetch = ErxTask(identifier: "id_1", status: .ready, flowType: ErxTask.FlowType.pharmacyOnly)
-        try store.add(tasks: [taskToFetch])
+        try await store.add(tasks: [taskToFetch])
 
         // when
         var receivedFetchResult: ErxTask?
@@ -237,12 +242,13 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedFetchResult).toEventually(equal(taskToFetch))
+        await expect(receivedFetchResult).toEventually(equal(taskToFetch))
 
         cancellable.cancel()
     }
 
-    func testFetchTaskByIdWithAccessCodeSuccess() throws {
+    @MainActor
+    func testFetchTaskByIdWithAccessCodeSuccess() async throws {
         let store = loadErxCoreDataStore()
         // given
         let taskToFetch = ErxTask(
@@ -251,7 +257,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             flowType: .pharmacyOnly,
             accessCode: "accessCode_1"
         )
-        try store.add(tasks: [taskToFetch])
+        try await store.add(tasks: [taskToFetch])
 
         // when
         var receivedFetchResult: ErxTask?
@@ -263,12 +269,13 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedFetchResult).toEventually(equal(taskToFetch))
+        await expect(receivedFetchResult).toEventually(equal(taskToFetch))
 
         cancellable.cancel()
     }
 
-    func testFetchTaskByIdNoResults() {
+    @MainActor
+    func testFetchTaskByIdNoResults() async {
         let store = loadErxCoreDataStore()
         let taskToFetch = ErxTask(identifier: "not_in_store_id", status: .ready, flowType: .pharmacyOnly)
 
@@ -282,21 +289,22 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then it should return none
-        expect(receivedNoResult).toEventually(beTrue())
+        await expect(receivedNoResult).toEventually(beTrue())
 
         cancellable.cancel()
     }
 
-    func testFetchTaskByIdWithRelationshipToProfile() throws {
+    @MainActor
+    func testFetchTaskByIdWithRelationshipToProfile() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
         let tasks = [ErxTask(identifier: "id1", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode1"),
                      ErxTask(identifier: "id2", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode2")]
-        try prepareStores(with: tasks, profiles: [testProfile], profileId: testProfile.id)
+        try await prepareStores(with: tasks, profiles: [testProfile], profileId: testProfile.id)
 
         let store = loadErxCoreDataStore()
         let taskRelatedToProfile = ErxTask(identifier: "id3", status: .ready, flowType: .pharmacyOnly)
-        try store.add(tasks: [taskRelatedToProfile], profileId: testProfile.id)
+        try await store.add(tasks: [taskRelatedToProfile], profileId: testProfile.id)
 
         // when
         var receivedValue: ErxTask?
@@ -308,17 +316,18 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedValue).toEventually(equal(taskRelatedToProfile))
+        await expect(receivedValue).toEventually(equal(taskRelatedToProfile))
 
         cancellable.cancel()
     }
 
-    func testFetchTaskByIdWhichDoesNotBelongToProfile() throws {
+    @MainActor
+    func testFetchTaskByIdWhichDoesNotBelongToProfile() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
         let tasks = [ErxTask(identifier: "id1", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode1"),
                      ErxTask(identifier: "id2", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode2")]
-        try prepareStores(with: tasks, profiles: [], profileId: testProfile.id)
+        try await prepareStores(with: tasks, profiles: [], profileId: testProfile.id)
 
         // when setting the profile of the store
         let store = loadErxCoreDataStore()
@@ -332,22 +341,23 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // than the task should be fetched even it did not have a relationship to the profile
-        expect(receivedValue).toEventually(equal(tasks[0]))
+        await expect(receivedValue).toEventually(equal(tasks[0]))
 
         cancellable.cancel()
     }
 
-    func testSaveTaskWithProfileRelationshipToSameInsuranceId() throws {
+    @MainActor
+    func testSaveTaskWithProfileRelationshipToSameInsuranceId() async throws {
         // given
         let patient = ErxPatient(name: "Anna", insuranceId: "X123456789")
         let testProfile = Profile(name: "Anna", insuranceId: patient.insuranceId)
         let profileStore = loadProfileCoreDataStore()
-        try profileStore.add(profiles: [testProfile])
+        try await profileStore.add(profiles: [testProfile])
         let tasks = [ErxTask(identifier: "id1", status: .ready, flowType: .pharmacyOnly, patient: patient)]
 
         // when
         let store = loadErxCoreDataStore()
-        try store.add(tasks: tasks, profileId: testProfile.id)
+        try await store.add(tasks: tasks, profileId: testProfile.id)
 
         var receivedProfile: Profile?
         let cancellable = profileStore.fetchProfile(by: testProfile.id)
@@ -358,18 +368,19 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedProfile?.erxTasks).toEventually(equal(tasks))
+        await expect(receivedProfile?.erxTasks).toEventually(equal(tasks))
 
         cancellable.cancel()
     }
 
-    func testListAllTasks() throws {
+    @MainActor
+    func testListAllTasks() async throws {
         // given
         let testProfile = Profile(name: "Anna")
-        try prepareStores(profiles: [testProfile])
+        try await prepareStores(profiles: [testProfile])
         let store = loadErxCoreDataStore()
         let task = ErxTask(identifier: "id", status: .ready, flowType: .pharmacyOnly, accessCode: "access")
-        try store.add(tasks: [task], profileId: testProfile.id)
+        try await store.add(tasks: [task], profileId: testProfile.id)
 
         // when
         var receivedValues = [[ErxTask]]()
@@ -381,7 +392,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(list)
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedCompletions.count) == 0
 
         // then
@@ -390,12 +401,13 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingLatestTask() throws {
+    @MainActor
+    func testFetchingLatestTask() async throws {
         // given
         let testProfile = Profile(name: "Anna")
-        try prepareStores(profiles: [testProfile])
+        try await prepareStores(profiles: [testProfile])
         let store = loadErxCoreDataStore()
-        try store.add(
+        try await store.add(
             tasks: [task1, task2, ErxTask(identifier: "taskId_3", status: .ready, flowType: .pharmacyOnly)],
             profileId: testProfile.id
         )
@@ -407,7 +419,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedLatesValues.append(timestamp)
             })
 
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         // then the latest date has to be returned
         expect(receivedLatesValues.first) == task2.lastModified
 
@@ -420,23 +432,24 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(erxTasks)
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues[0].count) == 3
 
         cancellable.cancel()
     }
 
-    func testFetchingLatestTaskWithProfileRelationship() throws {
+    @MainActor
+    func testFetchingLatestTaskWithProfileRelationship() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(
+        try await prepareStores(
             with: [task2, ErxTask(identifier: "taskId_3", status: .ready, flowType: .pharmacyOnly)],
             profiles: [testProfile],
             profileId: testProfile.id
         )
 
         let store = loadErxCoreDataStore()
-        try store.add(tasks: [task1], profileId: testProfile.id)
+        try await store.add(tasks: [task1], profileId: testProfile.id)
 
         // when
         var receivedLatesValues = [String?]()
@@ -449,19 +462,20 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
         // then lastModified of the task with a relationship is returned even though
         // there is a newer task in store
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         expect(receivedLatesValues.first) == task2.lastModified
         expect(self.task1.lastModified?.date) < task2.lastModified!.date!
     }
 
-    func testListingOnlyTasksWithRelationshipToProfile() throws {
+    @MainActor
+    func testListingOnlyTasksWithRelationshipToProfile() async throws {
         // given having a profile in store
         let testProfile = Profile(name: "TestProfile")
         let otherProfile = Profile(name: "OtherProfile")
         // and having tasks that do not belong to that profile
         let tasks = [ErxTask(identifier: "id1", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode1"),
                      ErxTask(identifier: "id2", status: .ready, flowType: .pharmacyOnly, accessCode: "accessCode2")]
-        try prepareStores(with: tasks, profiles: [testProfile, otherProfile], profileId: otherProfile.id)
+        try await prepareStores(with: tasks, profiles: [testProfile, otherProfile], profileId: otherProfile.id)
 
         // when accessing the store with a profile and saving a task to that profile
         let store = loadErxCoreDataStore()
@@ -471,7 +485,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             flowType: .pharmacyOnly,
             accessCode: "accessCode3"
         )
-        try store.add(tasks: [taskWithProfile], profileId: testProfile.id)
+        try await store.add(tasks: [taskWithProfile], profileId: testProfile.id)
 
         // then listing tasks for that profile
         var receivedListAllValues = [[ErxTask]]()
@@ -483,14 +497,15 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // should only return the task with a set relationship to that profile
-        expect(receivedListAllValues.count).toEventually(equal(1))
+        await expect(receivedListAllValues.count).toEventually(equal(1))
         expect(receivedListAllValues.first?.count) == 1
         expect(receivedListAllValues[0].first) == taskWithProfile
 
         cancellable.cancel()
     }
 
-    func testListingAllTasksWithoutProfile() throws {
+    @MainActor
+    func testListingAllTasksWithoutProfile() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
         let tasks = [
@@ -505,7 +520,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 authoredOn: "2021-07-12T10:55:04+02:00"
             ),
         ]
-        try prepareStores(with: tasks, profiles: [testProfile], profileId: nil)
+        try await prepareStores(with: tasks, profiles: [testProfile], profileId: nil)
 
         let store = loadErxCoreDataStore()
         let taskWithProfile = ErxTask(
@@ -514,7 +529,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             flowType: .pharmacyOnly,
             accessCode: "accessCode3"
         )
-        try store.add(tasks: [taskWithProfile], profileId: testProfile.id)
+        try await store.add(tasks: [taskWithProfile], profileId: testProfile.id)
 
         var receivedListAllValues = [[ErxTask]]()
         let cancellable = store.listAllTasksWithoutProfile()
@@ -525,7 +540,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then only the tasks without profile relationship should be returned
-        expect(receivedListAllValues.count).toEventually(equal(1))
+        await expect(receivedListAllValues.count).toEventually(equal(1))
         expect(receivedListAllValues.first?.count) == 2
         expect(receivedListAllValues[0]).to(contain(tasks[0]))
         expect(receivedListAllValues[0]).to(contain(tasks[1]))
@@ -607,15 +622,17 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         )
     }()
 
-    func testSaveCommunicationReply() throws {
+    @MainActor
+    func testSaveCommunicationReply() async throws {
         let store = loadErxCoreDataStore()
-        try store.add(communications: [communication1])
+        try await store.add(communications: [communication1])
     }
 
-    func testListAllCommunicationReplies() throws {
+    @MainActor
+    func testListAllCommunicationReplies() async throws {
         // given
         let store = loadErxCoreDataStore()
-        try store.add(communications: [communication1])
+        try await store.add(communications: [communication1])
 
         // when
         var receivedValues = [[ErxTask.Communication]]()
@@ -627,8 +644,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(communication)
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
-        expect(receivedValues.first?.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.first?.count).toEventually(equal(1))
         expect(receivedCompletions.count) == 0
         // then
         expect(receivedValues.first?[0]) == communication1
@@ -636,7 +653,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testUpdatingCommunicationReply() throws {
+    @MainActor
+    func testUpdatingCommunicationReply() async throws {
         let store = loadErxCoreDataStore()
 
         // listen to any changes in store
@@ -649,7 +667,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(communication)
             })
 
-        try store.add(communications: [communication1])
+        try await store.add(communications: [communication1])
 
         // when updating the same communication
         let updatedCommunication = ErxTask.Communication(
@@ -663,7 +681,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             isRead: true
         )
 
-        try store.add(communications: [updatedCommunication])
+        try await store.add(communications: [updatedCommunication])
 
         expect(receivedValues.count) == 3
         expect(receivedValues[0].count) == 1
@@ -680,7 +698,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testPreventingOverwriteOfCommunicationIsRead() throws {
+    @MainActor
+    func testPreventingOverwriteOfCommunicationIsRead() async throws {
         let store = loadErxCoreDataStore()
         // given: when having a communication that has isRead == true
         let communication = ErxTask.Communication(
@@ -694,7 +713,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             isRead: true
         )
 
-        try store.add(communications: [communication])
+        try await store.add(communications: [communication])
 
         // when trying to set it to false
         let updatedCommunication = ErxTask.Communication(
@@ -708,7 +727,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             isRead: false
         )
 
-        try store.add(communications: [updatedCommunication])
+        try await store.add(communications: [updatedCommunication])
 
         // listen to any changes in store
         var receivedValues = [[ErxTask.Communication]]()
@@ -720,7 +739,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then verify that nothing has been updated
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues[0].count) == 1
         expect(receivedValues[0].first) == communication
         expect(receivedValues[0].first?.isRead) == true
@@ -728,10 +747,101 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingLatestCommunication() throws {
+    /// A sync must not undo an archive.
+    ///
+    /// Communications coming back from the server carry no archive flag, and the sync re-saves
+    /// everything newer than the latest stored timestamp — so an unguarded write would reopen the
+    /// message the user had just marked as completed.
+    @MainActor
+    func testRemoteSyncDoesNotClearIsArchived() async throws {
+        let store = loadErxCoreDataStore()
+        let payload = "{\"version\": \"1\",\"supplyOptionsType\": \"shipment\"}"
+
+        // given: a communication the user marked as completed
+        let archived = ErxTask.Communication(
+            identifier: "id_1",
+            profile: .reply,
+            taskId: "taskID",
+            userId: "insuranceIdentifier",
+            telematikId: "TelematikId",
+            timestamp: "timestamp",
+            payloadJSON: payload,
+            isRead: true,
+            isArchived: true
+        )
+        try await store.add(communications: [archived])
+
+        // when the same communication comes back from a sync, which never sets the flag
+        let fromRemote = ErxTask.Communication(
+            identifier: archived.identifier,
+            profile: .reply,
+            taskId: "taskID",
+            userId: "insuranceIdentifier",
+            telematikId: "TelematikId",
+            timestamp: "timestamp",
+            payloadJSON: payload,
+            isRead: false
+        )
+        expect(fromRemote.archived).to(beNil())
+        try await store.add(communications: [fromRemote])
+
+        // then it is still archived
+        var receivedValues = [[ErxTask.Communication]]()
+        let cancellable = store.listAllCommunications(for: .reply)
+            .sink(receiveCompletion: { _ in
+                fail("did not expect to receive a completion")
+            }, receiveValue: { communications in
+                receivedValues.append(communications)
+            })
+
+        await expect(receivedValues.count).toEventually(equal(1))
+        expect(receivedValues[0].first?.isArchived) == true
+
+        cancellable.cancel()
+    }
+
+    /// Reopening has to survive too, so the flag cannot simply be one-directional like `isRead`.
+    @MainActor
+    func testUnarchivingIsPersisted() async throws {
+        let store = loadErxCoreDataStore()
+        let payload = "{\"version\": \"1\",\"supplyOptionsType\": \"shipment\"}"
+
+        func communication(isArchived: Bool) -> ErxTask.Communication {
+            ErxTask.Communication(
+                identifier: "id_1",
+                profile: .reply,
+                taskId: "taskID",
+                userId: "insuranceIdentifier",
+                telematikId: "TelematikId",
+                timestamp: "timestamp",
+                payloadJSON: payload,
+                isRead: true,
+                isArchived: isArchived
+            )
+        }
+
+        try await store.add(communications: [communication(isArchived: true)])
+        try await store.add(communications: [communication(isArchived: false)])
+
+        var receivedValues = [[ErxTask.Communication]]()
+        let cancellable = store.listAllCommunications(for: .reply)
+            .sink(receiveCompletion: { _ in
+                fail("did not expect to receive a completion")
+            }, receiveValue: { communications in
+                receivedValues.append(communications)
+            })
+
+        await expect(receivedValues.count).toEventually(equal(1))
+        expect(receivedValues[0].first?.isArchived) == false
+
+        cancellable.cancel()
+    }
+
+    @MainActor
+    func testFetchingLatestCommunication() async throws {
         let store = loadErxCoreDataStore()
         // given
-        try store.add(communications: [communication1, communication3])
+        try await store.add(communications: [communication1, communication3])
 
         // when
         var receivedLatesValues = [String?]()
@@ -743,7 +853,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         expect(receivedLatesValues.first) == communication3.timestamp
 
         // verify that two entities have been in store
@@ -755,24 +865,25 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(communications)
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues[0].count) == 2
 
         cancellable.cancel()
     }
 
-    func testFetchingLatestCommunicationTimestampWithProfileRelationship() throws {
+    @MainActor
+    func testFetchingLatestCommunicationTimestampWithProfileRelationship() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], communications: [communication2, communication3])
+        try await prepareStores(profiles: [testProfile], communications: [communication2, communication3])
 
         let store = loadErxCoreDataStore()
         let task = ErxTask(identifier: communication1.taskId, status: .ready, flowType: .pharmacyOnly)
-        try store
+        try await store
             .add(tasks: [task],
                  profileId: testProfile
                      .id) // there must be a related task with a relationship to the profil, testProfile.ide
-        try store.add(communications: [communication1])
+        try await store.add(communications: [communication1])
 
         // when
         var receivedLatesValues = [String?]()
@@ -785,19 +896,20 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
         // then the timestamp of the communication with a relationship is returned even though
         // there is a newer communication in store
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         expect(receivedLatesValues.first) == communication1.timestamp
         expect(self.communication1.timestamp.date) < communication3.timestamp.date!
     }
 
-    func testSaveCommunicationDisReqAndReplyWithOrderID() throws {
+    @MainActor
+    func testSaveCommunicationDisReqAndReplyWithOrderID() async throws {
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], communications: [])
+        try await prepareStores(profiles: [testProfile], communications: [])
 
         let store = loadErxCoreDataStore()
         let task = ErxTask(identifier: communication1.taskId, status: .ready, flowType: .pharmacyOnly)
-        try store.add(tasks: [task], profileId: testProfile.id)
-        try store.add(communications: [communication0, communication1])
+        try await store.add(tasks: [task], profileId: testProfile.id)
+        try await store.add(communications: [communication0, communication1])
 
         var receivedValues = [ErxTask.Communication]()
         let cancellable = store.listAllCommunications(for: .all)
@@ -807,20 +919,21 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues = communications
             })
 
-        expect(receivedValues.count).toEventually(equal(2))
+        await expect(receivedValues.count).toEventually(equal(2))
         expect(receivedValues.first?.orderId).to(equal(receivedValues.last?.orderId))
 
         cancellable.cancel()
     }
 
-    func testSaveCommunicationReplyAfterDisReqWithOrderID() throws {
+    @MainActor
+    func testSaveCommunicationReplyAfterDisReqWithOrderID() async throws {
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], communications: [])
+        try await prepareStores(profiles: [testProfile], communications: [])
 
         let store = loadErxCoreDataStore()
         let task = ErxTask(identifier: communication1.taskId, status: .ready, flowType: .pharmacyOnly)
-        try store.add(tasks: [task], profileId: testProfile.id)
-        try store.add(communications: [communication0])
+        try await store.add(tasks: [task], profileId: testProfile.id)
+        try await store.add(communications: [communication0])
 
         var receivedValues = [ErxTask.Communication]()
         let cancellable = store.listAllCommunications(for: .all)
@@ -830,11 +943,11 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues = communications
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues.first?.orderId).to(equal(communication0.orderId))
 
-        try store.add(communications: [communication1])
-        expect(receivedValues.count).toEventually(equal(2))
+        try await store.add(communications: [communication1])
+        await expect(receivedValues.count).toEventually(equal(2))
         expect(receivedValues.first?.orderId).to(equal(receivedValues.last?.orderId))
 
         cancellable.cancel()
@@ -844,12 +957,14 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
     // MARK: - MedicationDispense
 
-    func testSaveMedicationDispenses() throws {
+    @MainActor
+    func testSaveMedicationDispenses() async throws {
         let store = loadErxCoreDataStore()
-        try store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
+        try await store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
     }
 
-    func testUpdatingMedicationDispenses() throws {
+    @MainActor
+    func testUpdatingMedicationDispenses() async throws {
         let store = loadErxCoreDataStore()
         var receivedValues = [[ErxMedicationDispense]]()
         var receivedCompletions = [Subscribers.Completion<LocalStoreError>]()
@@ -864,7 +979,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // given: a `MedicationDispense` that has been saved
-        try store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
+        try await store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
 
         let updatedMedicationDispense = ErxMedicationDispense(
             identifier: ErxTask.Fixtures.medicationDispense.identifier,
@@ -901,7 +1016,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         )
 
         // when updating the same medication dispense (when taskId is equal)
-        try store.add(medicationDispenses: [updatedMedicationDispense])
+        try await store.add(medicationDispenses: [updatedMedicationDispense])
 
         expect(receivedValues.count) == 3
         expect(receivedValues[0].count) == 1
@@ -913,10 +1028,11 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         cancellable.cancel()
     }
 
-    func testFetchingMedicationDispense() throws {
+    @MainActor
+    func testFetchingMedicationDispense() async throws {
         let store = loadErxCoreDataStore()
         // given two medicationDispenses that have been saved
-        try store.add(medicationDispenses: [
+        try await store.add(medicationDispenses: [
             ErxTask.Fixtures.medicationDispense,
             ErxTask.Fixtures.medicationDispenseWithPZN,
         ])
@@ -930,20 +1046,24 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(contentsOf: medicationDispense)
             })
 
-        expect(receivedValues.count).toEventually(equal(2))
+        await expect(receivedValues.count).toEventually(equal(2))
         cancellable.cancel()
     }
 
-    func testFetchingMedicationDispensesWithProfileRelationship() throws {
+    @MainActor
+    func testFetchingMedicationDispensesWithProfileRelationship() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], medicationDispenses: [ErxTask.Fixtures.medicationDispenseWithPZN])
+        try await prepareStores(
+            profiles: [testProfile],
+            medicationDispenses: [ErxTask.Fixtures.medicationDispenseWithPZN]
+        )
         let medicationDispense = ErxTask.Fixtures.medicationDispense
 
         let store = loadErxCoreDataStore()
         let task = ErxTask(identifier: medicationDispense.taskId, status: .ready, flowType: .pharmacyOnly)
-        try store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
-        try store
+        try await store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispense])
+        try await store
             .add(tasks: [task],
                  profileId: testProfile
                      .id) // there must be a related task with a relationship to the profil, testProfile.ide
@@ -959,17 +1079,18 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
         // then the timestamp of the medicationDispense with a relationship is returned even though
         // there is a newer medicationDispense in store
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues.first) == ErxTask.Fixtures.medicationDispense
         expect(try XCTUnwrap(medicationDispense.whenHandedOver?.date)) < ErxTask.Fixtures.medicationDispenseWithPZN
             .whenHandedOver!
             .date!
     }
 
-    func testListingOnlyMedicationDispenseWithRelationshipToProfile() throws {
+    @MainActor
+    func testListingOnlyMedicationDispenseWithRelationshipToProfile() async throws {
         // given having a profile and communications that do not belong to that profile
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], medicationDispenses: [ErxTask.Fixtures.medicationDispense])
+        try await prepareStores(profiles: [testProfile], medicationDispenses: [ErxTask.Fixtures.medicationDispense])
 
         // when accessing the store with a profile and saving a communication to that profile
         let store = loadErxCoreDataStore()
@@ -979,8 +1100,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             status: .ready,
             flowType: .pharmacyOnly
         )
-        try store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispenseWithPZN])
-        try store
+        try await store.add(medicationDispenses: [ErxTask.Fixtures.medicationDispenseWithPZN])
+        try await store
             .add(tasks: [task],
                  profileId: testProfile
                      .id) // there must be a related task with a relationship to the profil, testProfile.ide
@@ -995,7 +1116,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // should only return the medicationDispense with a set relationship to that profile
-        expect(receivedListAllValues.count).toEventually(equal(1))
+        await expect(receivedListAllValues.count).toEventually(equal(1))
         expect(receivedListAllValues.first?.count) == 1
         expect(receivedListAllValues[0].first) == ErxTask.Fixtures.medicationDispenseWithPZN
 
@@ -1004,7 +1125,8 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
     // MARK: - ChargeItems
 
-    func testSaveChargeItems() throws {
+    @MainActor
+    func testSaveChargeItems() async throws {
         let store = loadErxCoreDataStore()
         let item = ErxSparseChargeItem(
             identifier: "id_12345",
@@ -1012,16 +1134,17 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             fhirData: Data(),
             enteredDate: "2023-01-12T14:42:32+00:00"
         )
-        try store.add(chargeItems: [item])
+        try await store.add(chargeItems: [item])
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [item]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [item]))
     }
 
-    func testSavingSparseChargeItem() throws {
+    @MainActor
+    func testSavingSparseChargeItem() async throws {
         let store = loadErxCoreDataStore()
         // given
         let chargeItemToFetch = ErxSparseChargeItem.Fixtures.chargeItem
-        try store.add(chargeItems: [chargeItemToFetch])
+        try await store.add(chargeItems: [chargeItemToFetch])
 
         // when
         var receivedFetchResult = [ErxSparseChargeItem]()
@@ -1033,14 +1156,15 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedFetchResult.first).toEventually(equal(chargeItemToFetch))
+        await expect(receivedFetchResult.first).toEventually(equal(chargeItemToFetch))
 
         cancellable.cancel()
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemToFetch]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemToFetch]))
     }
 
-    func testUpdatingChargeItemIsRead() throws {
+    @MainActor
+    func testUpdatingChargeItemIsRead() async throws {
         let store = loadErxCoreDataStore()
         let chargeItemInStore = ErxSparseChargeItem.Fixtures.chargeItem
 
@@ -1054,7 +1178,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(chargeItems)
             })
 
-        try store.add(chargeItems: [chargeItemInStore])
+        try await store.add(chargeItems: [chargeItemInStore])
 
         // when updating the chargeItem
         let updatedChargeItem = ErxSparseChargeItem(
@@ -1067,7 +1191,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             invoice: chargeItemInStore.invoice
         )
 
-        try store.add(chargeItems: [updatedChargeItem])
+        try await store.add(chargeItems: [updatedChargeItem])
 
         expect(receivedValues.count) == 3
         expect(receivedValues[0].count) == 1
@@ -1084,18 +1208,19 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
         cancellable.cancel()
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemInStore]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemInStore]))
     }
 
-    func testListingOnlyChargeItemsWithRelationshipToProfile() throws {
+    @MainActor
+    func testListingOnlyChargeItemsWithRelationshipToProfile() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
-                                                                 ErxSparseChargeItem.Fixtures.chargeItem2])
+        try await prepareStores(profiles: [testProfile], chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
+                                                                       ErxSparseChargeItem.Fixtures.chargeItem2])
 
         // when accessing the store with a profile and saving a charge item to that profile
         let store = loadErxCoreDataStore()
-        try store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem3], profileId: testProfile.id)
+        try await store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem3], profileId: testProfile.id)
 
         // then listing tasks for that profile
         var receivedListAllValues = [[ErxSparseChargeItem]]()
@@ -1107,21 +1232,22 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // should only return the charge item with a set relationship to that profile
-        expect(receivedListAllValues.count).toEventually(equal(1))
+        await expect(receivedListAllValues.count).toEventually(equal(1))
         expect(receivedListAllValues.first?.count) == 1
         expect(receivedListAllValues[0].first) == ErxSparseChargeItem.Fixtures.chargeItem3
 
         cancellable.cancel()
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
-                                                                   ErxSparseChargeItem.Fixtures.chargeItem2]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
+                                                                         ErxSparseChargeItem.Fixtures.chargeItem2]))
     }
 
-    func testFetchingLatestChargeItem() throws {
+    @MainActor
+    func testFetchingLatestChargeItem() async throws {
         let store = loadErxCoreDataStore()
         // given
-        try store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
-                                    ErxSparseChargeItem.Fixtures.chargeItem2])
+        try await store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
+                                          ErxSparseChargeItem.Fixtures.chargeItem2])
 
         var receivedLatesValues = [String?]()
         // when fetching the latest `enteredDate` of all `ChargeItem`s
@@ -1132,7 +1258,7 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedLatesValues.append(timestamp)
             })
 
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         // then the latest date has to be returned
         expect(receivedLatesValues.first) == ErxSparseChargeItem.Fixtures.chargeItem2.enteredDate
 
@@ -1145,23 +1271,24 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
                 receivedValues.append(chargeItems)
             })
 
-        expect(receivedValues.count).toEventually(equal(1))
+        await expect(receivedValues.count).toEventually(equal(1))
         expect(receivedValues[0].count) == 2
 
         cancellable.cancel()
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
-                                                                   ErxSparseChargeItem.Fixtures.chargeItem2]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
+                                                                         ErxSparseChargeItem.Fixtures.chargeItem2]))
     }
 
-    func testFetchingLatestChargeItemWithProfileRelationship() throws {
+    @MainActor
+    func testFetchingLatestChargeItemWithProfileRelationship() async throws {
         // given
         let testProfile = Profile(name: "TestProfile")
-        try prepareStores(profiles: [testProfile], chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
-                                                                 ErxSparseChargeItem.Fixtures.chargeItem2])
+        try await prepareStores(profiles: [testProfile], chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
+                                                                       ErxSparseChargeItem.Fixtures.chargeItem2])
 
         let store = loadErxCoreDataStore()
-        try store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem3], profileId: testProfile.id)
+        try await store.add(chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem3], profileId: testProfile.id)
 
         // when
         var receivedLatesValues = [String?]()
@@ -1174,24 +1301,25 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
 
         // then the timestamp of the charge item with a relationship is returned even though
         // there are newer events in store
-        expect(receivedLatesValues.count).toEventually(equal(1))
+        await expect(receivedLatesValues.count).toEventually(equal(1))
         expect(receivedLatesValues.first) == ErxSparseChargeItem.Fixtures.chargeItem3.enteredDate
         expect(ErxSparseChargeItem.Fixtures.chargeItem3.enteredDate?.date) < ErxSparseChargeItem.Fixtures.chargeItem1
             .enteredDate!
             .date!
 
-        _ = try awaitPublisher(store.delete(
+        _ = try await awaitPublisher(store.delete(
             of: nil, chargeItems: [ErxSparseChargeItem.Fixtures.chargeItem1,
                                    ErxSparseChargeItem.Fixtures.chargeItem2,
                                    ErxSparseChargeItem.Fixtures.chargeItem3]
         ))
     }
 
-    func testFetchChargeItemByIDWithFullDetail() throws {
+    @MainActor
+    func testFetchChargeItemByIDWithFullDetail() async throws {
         let store = loadErxCoreDataStore()
         // given
         let chargeItemToFetch = ErxChargeItem.Fixtures.chargeItemWithFHIRData
-        try store.add(chargeItems: [chargeItemToFetch.sparseChargeItem])
+        try await store.add(chargeItems: [chargeItemToFetch.sparseChargeItem])
 
         // when
         var receivedFetchResult: ErxSparseChargeItem?
@@ -1203,15 +1331,16 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
             })
 
         // then
-        expect(receivedFetchResult?.identifier).toEventually(equal(chargeItemToFetch.identifier))
+        await expect(receivedFetchResult?.identifier).toEventually(equal(chargeItemToFetch.identifier))
         expect(receivedFetchResult?.chargeItem) == chargeItemToFetch
         expect(receivedFetchResult?.chargeItem).to(nodiff(chargeItemToFetch))
 
         cancellable.cancel()
 
-        _ = try awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemToFetch.sparseChargeItem]))
+        _ = try await awaitPublisher(store.delete(of: nil, chargeItems: [chargeItemToFetch.sparseChargeItem]))
     }
 
+    @MainActor
     private func prepareStores(
         with tasks: [ErxTask] = [],
         profiles: [Profile] = [],
@@ -1219,28 +1348,29 @@ final class ErxTaskCoreDataStoreTest: XCTestCase {
         medicationDispenses: [ErxMedicationDispense] = [],
         chargeItems: [ErxSparseChargeItem] = [],
         profileId: UUID? = nil
-    ) throws {
+    ) async throws {
         if !profiles.isEmpty {
-            try loadProfileCoreDataStore().add(profiles: profiles)
+            try await loadProfileCoreDataStore().add(profiles: profiles)
         }
         let erxTaskStore = loadErxCoreDataStore()
         if !tasks.isEmpty {
-            try erxTaskStore.add(tasks: tasks, profileId: profileId)
+            try await erxTaskStore.add(tasks: tasks, profileId: profileId)
         }
         if !communications.isEmpty {
-            try erxTaskStore.add(communications: communications)
+            try await erxTaskStore.add(communications: communications)
         }
         if !medicationDispenses.isEmpty {
-            try erxTaskStore.add(medicationDispenses: medicationDispenses)
+            try await erxTaskStore.add(medicationDispenses: medicationDispenses)
         }
         if !chargeItems.isEmpty {
-            try erxTaskStore.add(chargeItems: chargeItems)
+            try await erxTaskStore.add(chargeItems: chargeItems)
         }
     }
 }
 
 extension ErxTaskCoreDataStore {
-    func add(tasks: [ErxTask], profileId: UUID? = nil) throws {
+    @MainActor
+    func add(tasks: [ErxTask], profileId: UUID? = nil) async throws {
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
         var receivedSaveResults = [Bool]()
 
@@ -1251,15 +1381,16 @@ extension ErxTaskCoreDataStore {
                 receivedSaveResults.append(result)
             })
 
-        expect(receivedSaveResults.count).toEventually(equal(1))
+        await expect(receivedSaveResults.count).toEventually(equal(1))
         expect(receivedSaveResults.last).to(beTrue())
-        expect(receivedSaveCompletions.count).toEventually(equal(1))
+        await expect(receivedSaveCompletions.count).toEventually(equal(1))
         expect(receivedSaveCompletions.first) == .finished
 
         cancellable.cancel()
     }
 
-    func add(communications: [ErxTask.Communication]) throws {
+    @MainActor
+    func add(communications: [ErxTask.Communication]) async throws {
         var receivedResults = [Bool]()
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
 
@@ -1270,7 +1401,7 @@ extension ErxTaskCoreDataStore {
                 receivedResults.append(result)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.last) == true
         expect(receivedSaveCompletions.count) == 1
         expect(receivedSaveCompletions.first) == .finished
@@ -1278,7 +1409,8 @@ extension ErxTaskCoreDataStore {
         cancellable.cancel()
     }
 
-    func add(medicationDispenses: [ErxMedicationDispense]) throws {
+    @MainActor
+    func add(medicationDispenses: [ErxMedicationDispense]) async throws {
         var receivedResults = [Bool]()
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
 
@@ -1289,7 +1421,7 @@ extension ErxTaskCoreDataStore {
                 receivedResults.append(result)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.last) == true
         expect(receivedSaveCompletions.count) == 1
         expect(receivedSaveCompletions.first) == .finished
@@ -1297,7 +1429,8 @@ extension ErxTaskCoreDataStore {
         cancellable.cancel()
     }
 
-    func add(chargeItems: [ErxSparseChargeItem], profileId: UUID? = nil) throws {
+    @MainActor
+    func add(chargeItems: [ErxSparseChargeItem], profileId: UUID? = nil) async throws {
         var receivedResults = [Bool]()
         var receivedSaveCompletions = [Subscribers.Completion<LocalStoreError>]()
 
@@ -1308,7 +1441,7 @@ extension ErxTaskCoreDataStore {
                 receivedResults.append(result)
             })
 
-        expect(receivedResults.count).toEventually(equal(1))
+        await expect(receivedResults.count).toEventually(equal(1))
         expect(receivedResults.last) == true
         expect(receivedSaveCompletions.count) == 1
         expect(receivedSaveCompletions.first) == .finished

@@ -144,7 +144,7 @@ final class KeychainStorageTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testTokenRetrievalOnAnotherSet() throws {
+    func testTokenRetrievalOnAnotherSet() async throws {
         let keychainHelperMock = KeychainAccessHelperMock()
         keychainHelperMock.setGenericPasswordPasswordDataForAccountDataServiceDataBoolReturnValue = true
         let sut = KeychainStorage(profileId: UUID())
@@ -163,14 +163,14 @@ final class KeychainStorageTests: XCTestCase {
         sut.set(token: inputToken)
         expect(keychainHelperMock.setGenericPasswordPasswordDataForAccountDataServiceDataBoolCalled) == true
 
-        expect(receivedTokens.count).toEventually(equal(2), timeout: .seconds(5))
+        await expect(receivedTokens.count).toEventually(equal(2), timeout: .seconds(5))
         expect(receivedTokens[0]).to(beNil())
         expect(receivedTokens[1]).to(equal(inputToken))
 
         cancellable.cancel()
     }
 
-    func testKeyIdentifierRetrievalOnAnotherSet() {
+    func testKeyIdentifierRetrievalOnAnotherSet() async {
         let keychainHelperMock = KeychainAccessHelperMock()
         keychainHelperMock.setGenericPasswordPasswordDataForAccountDataServiceDataBoolReturnValue = true
         let sut = KeychainStorage(profileId: UUID())
@@ -188,7 +188,7 @@ final class KeychainStorageTests: XCTestCase {
         sut.set(keyIdentifier: expected)
         expect(keychainHelperMock.setGenericPasswordPasswordDataForAccountDataServiceDataBoolCalled) == true
 
-        expect(receivedKeys.count).toEventually(equal(2), timeout: .seconds(5))
+        await expect(receivedKeys.count).toEventually(equal(2), timeout: .seconds(5))
         expect(receivedKeys[0]).to(beNil())
         expect(receivedKeys[1]).to(equal(expected))
 

@@ -48,4 +48,10 @@ struct CardWallIntroductionScreen: Screen {
 
         return .init(app: app)
     }
+
+    /// Dismisses the card wall via `.delegate(.close)`, which makes the presenting screen re-run its
+    /// `.task` — used to re-evaluate the authentication state after mocking a login.
+    func tapCancel(fileID: String = #fileID, file: String = #filePath, line: UInt = #line) {
+        button(by: A11y.cardWall.intro.cdwBtnIntroCancel, fileID: fileID, file: file, line: line).tap()
+    }
 }

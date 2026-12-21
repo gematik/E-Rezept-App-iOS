@@ -720,6 +720,12 @@ class StreamWrappedUserDataStore: UserDataStore {
 			.switchToLatest()
 			.eraseToAnyPublisher()
 	}
+	var archivedInternalCommunications: AnyPublisher<[String], Never> {
+		return stream
+			.map { $0.archivedInternalCommunications }
+			.switchToLatest()
+			.eraseToAnyPublisher()
+	}
 	var hideWelcomeMessage: AnyPublisher<Bool, Never> {
 		return stream
 			.map { $0.hideWelcomeMessage }
@@ -802,6 +808,13 @@ class StreamWrappedUserDataStore: UserDataStore {
 	func markInternalCommunicationAsRead(messageId: String) -> Void {
         current.markInternalCommunicationAsRead(
 				messageId: messageId
+            )
+	}
+
+	func setInternalCommunication(messageId: String, isArchived: Bool) -> Void {
+        current.setInternalCommunication(
+				messageId: messageId,
+				isArchived: isArchived
             )
 	}
 

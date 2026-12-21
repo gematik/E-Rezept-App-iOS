@@ -145,6 +145,23 @@ class DemoUserDefaultsStore: UserDataStore {
         readInternalCommunicationsCurrentValue.send(newReadInternalCommunications)
     }
 
+    var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        archivedInternalCommsValue.eraseToAnyPublisher()
+    }
+
+    private var archivedInternalCommsValue: CurrentValueSubject<[String], Never> =
+        CurrentValueSubject([])
+
+    func setInternalCommunication(messageId: String, isArchived: Bool) {
+        var archived = Set(archivedInternalCommsValue.value)
+        if isArchived {
+            archived.insert(messageId)
+        } else {
+            archived.remove(messageId)
+        }
+        archivedInternalCommsValue.send(Array(archived).sorted())
+    }
+
     var hideWelcomeMessage: AnyPublisher<Bool, Never> {
         hideWelcomeMessageCurrentValue.eraseToAnyPublisher()
     }

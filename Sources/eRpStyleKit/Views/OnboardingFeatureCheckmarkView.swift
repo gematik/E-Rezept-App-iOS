@@ -29,7 +29,7 @@ public struct OnboardingFeatureCheckmarkView: View {
     public var body: some View {
         Image(systemName: SFSymbolName.checkmarkCircleFill)
             .resizable()
-            .aspectRatio(contentMode: .fit)
+            .scaledToFit()
             .frame(height: iconSize)
             .font(Font.title3.weight(.bold))
             .foregroundColor(Colors.secondary600)

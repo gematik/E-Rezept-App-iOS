@@ -53,6 +53,9 @@ struct PrescriptionDetailDomain {
         // holdes the handoff feature in memory as long as the view is visible
         var userActivity: NSUserActivity?
         var focus: Field?
+        /// `true` when OS notifications are not authorized (denied / not determined). While set, the medication
+        /// reminder reads as "off" — it cannot fire regardless of the schedule's persisted `isActive`.
+        var notificationsDisabled = false
 
         var isEURedeemable: Bool {
             @Shared(.euRedeemPrescriptionsFeature) var euRedeemPrescriptionsFeature: Bool
@@ -81,6 +84,8 @@ struct PrescriptionDetailDomain {
         case setName(String)
         case pencilButtonTapped
         case setFocus(PrescriptionDetailDomain.State.Field?)
+        /// Result of the on-appear notification-authorization check (disabled = denied / not determined).
+        case notificationsDisabledChanged(Bool)
 
         case response(Response)
         case delegate(Delegate)
@@ -128,6 +133,7 @@ struct PrescriptionDetailDomain {
     @Dependency(\.openURLHandler) var openURLHandler
     @Dependency(\.medicationReminderParser) var medicationParser
     @Dependency(\.imageGenerator) var imageGenerator: ImageGenerator
+    @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
 
     var body: some Reducer<State, Action> {
         BindingReducer()
@@ -147,7 +153,13 @@ struct PrescriptionDetailDomain {
                 if canReceiveChargeItems {
                     await send(.chargeItemConsentCheck)
                 }
+                // Reflect the OS notification-authorization state on the medication-reminder row.
+                let status = await userNotificationAuthorization.status()
+                await send(.notificationsDisabledChanged(status == .denied || status == .notDetermined))
             }
+        case let .notificationsDisabledChanged(disabled):
+            state.notificationsDisabled = disabled
+            return .none
         case .chargeItemConsentCheck:
             return .run { send in
                 let result = try await consentService.checkForConsent(.chargcons, userSession.profileId)

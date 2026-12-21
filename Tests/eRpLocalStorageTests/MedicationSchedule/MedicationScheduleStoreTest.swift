@@ -106,12 +106,12 @@ final class MedicationScheduleStoreTest: XCTestCase {
         )
     }
 
-    func testSaveUpdatedMedicationSchedules() throws {
+    func testSaveUpdatedMedicationSchedules() async throws {
         let taskStore = loadErxTaskCoreDataStore()
         let sut = loadMedicationScheduleCoreDataStore()
 
         // each Schedule must have a related Task in store
-        try taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
+        try await taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
 
         let task1Schedule = MedicationSchedule.Fixtures.medicationScheduleWForTask_id_1
         let initialSchedules = [
@@ -145,12 +145,12 @@ final class MedicationScheduleStoreTest: XCTestCase {
         ]))
     }
 
-    func testFetchById() throws {
+    func testFetchById() async throws {
         let taskStore = loadErxTaskCoreDataStore()
         let sut = loadMedicationScheduleCoreDataStore()
 
         // each Schedule must have a related Task in store
-        try taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
+        try await taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
 
         let scheduleInStore = [
             MedicationSchedule.Fixtures.medicationScheduleWForTask_id_1,
@@ -163,7 +163,7 @@ final class MedicationScheduleStoreTest: XCTestCase {
         expect(resultByTaskId).to(equal(MedicationSchedule.Fixtures.medicationScheduleWForTask_id_2))
     }
 
-    func testFetchByChildEntryId() throws {
+    func testFetchByChildEntryId() async throws {
         let taskStore = loadErxTaskCoreDataStore()
         let sut = loadMedicationScheduleCoreDataStore()
 
@@ -175,7 +175,7 @@ final class MedicationScheduleStoreTest: XCTestCase {
             medicationSchedule: MedicationSchedule.Fixtures.medicationScheduleWForTask_id_1
         )
         // each Schedule must have a related Task in store
-        try taskStore.add(tasks: [task, ErxTask.Fixtures.task_id_2])
+        try await taskStore.add(tasks: [task, ErxTask.Fixtures.task_id_2])
 
         let scheduleInStore = [
             MedicationSchedule.Fixtures.medicationScheduleWForTask_id_1,
@@ -194,12 +194,12 @@ final class MedicationScheduleStoreTest: XCTestCase {
         expect(resultByEntityId).to(equal(expectedResult))
     }
 
-    func testDeleteMedicationSchedule() throws {
+    func testDeleteMedicationSchedule() async throws {
         let taskStore = loadErxTaskCoreDataStore()
         let sut = loadMedicationScheduleCoreDataStore()
 
         // each Schedule must have a related Task in store
-        try taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
+        try await taskStore.add(tasks: [ErxTask.Fixtures.task_id_1, ErxTask.Fixtures.task_id_2])
 
         let expected = [
             MedicationSchedule.Fixtures.medicationScheduleWForTask_id_1,

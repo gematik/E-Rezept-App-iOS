@@ -23,6 +23,7 @@
 import Combine
 @testable import eRpFeatures
 import eRpKit
+import eRpStyleKit
 import Nimble
 import TestUtils
 import XCTest

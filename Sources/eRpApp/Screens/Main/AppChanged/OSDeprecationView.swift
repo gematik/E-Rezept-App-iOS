@@ -21,6 +21,7 @@
 //
 
 import ComposableArchitecture
+import eRpResources
 import eRpStyleKit
 import SwiftUI
 
@@ -68,13 +69,13 @@ private struct HeaderSection: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 // Title
-                Text(L10n.appChangedIosDeprecationTitle(version))
+                Text(L10n.appChangedIosDeprecationTitle)
                     .font(.title.bold())
                     .padding(.horizontal)
                     .accessibilityAddTraits(.isHeader)
 
                 // Subtitle
-                Text(L10n.appChangedIosDeprecationSubtitle(version))
+                Text(L10n.appChangedIosDeprecationSubtitle)
                     .font(.footnote)
                     .padding(.horizontal)
                     .foregroundColor(Colors.systemLabelSecondary)
@@ -97,7 +98,7 @@ private struct InformationSection: View {
                 // Bullet points
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top) {
-                        BulletPoint(text: L10n.appChangedIosDeprecationPoint1)
+                        NegativeBulletPoint(text: L10n.appChangedIosDeprecationPoint1)
                             .font(.body)
                     }
                     HStack(alignment: .top) {
@@ -130,10 +131,38 @@ private struct BulletPoint: View {
         var body: some View {
             Image(systemName: SFSymbolName.checkmarkCircleFill)
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
                 .frame(height: iconSize)
                 .font(Font.title3.weight(.bold))
                 .foregroundColor(Colors.secondary600)
+                .padding(.top, 2)
+                .padding(.trailing, 8)
+                .accessibility(hidden: true)
+        }
+    }
+}
+
+private struct NegativeBulletPoint: View {
+    let text: StringAsset
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            CrossView()
+
+            Text(text)
+                .font(.body)
+        }
+    }
+
+    struct CrossView: View {
+        @ScaledMetric var iconSize: CGFloat = 24
+        var body: some View {
+            Image(systemName: SFSymbolName.xmarkCircleFill)
+                .resizable()
+                .scaledToFit()
+                .frame(height: iconSize)
+                .font(Font.title3.weight(.bold))
+                .foregroundColor(Colors.red600)
                 .padding(.top, 2)
                 .padding(.trailing, 8)
                 .accessibility(hidden: true)

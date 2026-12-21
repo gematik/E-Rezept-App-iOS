@@ -32,7 +32,7 @@ public struct PushNotificationCrypto: Sendable {
     /// The ciphertext is expected to be AES/GCM combined format (nonce || ciphertext || tag).
     /// The decrypted payload is expected to have a PNM1 prefix with length header.
     /// Returns the actual payload after stripping the PNM1 framing.
-    /// [REQ:gemF_PushNotification:A_27181] Decrypts payload with AES/GCM-Schlüssel for time_message_encrypted
+    /// [REQ:gemF_PushNotification:A_27181#1] Decrypts payload with AES/GCM-Schlüssel for time_message_encrypted
     public var decrypt: @Sendable (
         _ cipher: Data,
         _ timeMessageEncrypted: String,
@@ -41,21 +41,26 @@ public struct PushNotificationCrypto: Sendable {
 
     /// Creates a new random initial shared secret (ISS) for push notification registration.
     /// Returns the ISS data and the year-month when it was created.
-    /// [REQ:gemF_PushNotification:A_27174] Generates iss and time_iss_created for FdV-Instanz registrieren
+    /// [REQ:gemF_PushNotification:A_27174#1] Generates iss and time_iss_created for FdV-Instanz registrieren
     public var createInitialSharedSecret: @Sendable () -> (iss: Data, timeCreated: String) = {
         (iss: Data(), timeCreated: "")
     }
 
     /// Initializes the key chain from an ISS, deriving the first generation and storing it.
     /// The ISS must not be stored after this call.
-    /// [REQ:gemF_PushNotification:A_27176] Initial derivation of shared-secret/AES-key for time_iss_created
-    /// [REQ:gemF_PushNotification:A_27177] Stores derived key material for decryption and re-derivation
-    /// [REQ:gemF_PushNotification:A_27375] iss itself is not persisted - only derived key material is stored
-    public var initializeKeyChain: @Sendable (
+    /// [REQ:gemF_PushNotification:A_27176#1] Initial derivation of shared-secret/AES-key for time_iss_created
+    /// [REQ:gemF_PushNotification:A_27177#1] Stores derived key material for decryption and re-derivation
+    /// [REQ:gemF_PushNotification:A_27375#1] iss itself is not persisted - only derived key material is stored
+    public var initializeKeyGeneration: @Sendable (
         _ iss: Data,
         _ timeISSCreated: String,
         _ keyIdentifier: String
     ) throws -> Void
+
+    /// Deletes all stored key generations for the given key identifier. Call once the associated pusher
+    /// has been de-registered at the Fachdienst, so the now-obsolete key material does not linger.
+    /// [REQ:gemF_PushNotification:A_27184#5] Removes local key material when push is disabled / revoked
+    public var purgeKeyGenerations: @Sendable (_ keyIdentifier: String) throws -> Void
 }
 
 extension DependencyValues {
@@ -83,7 +88,7 @@ extension PushNotificationCrypto: DependencyKey {
                     throw PushNotificationCryptoError.noKeyAvailable
                 }
 
-                // [REQ:gemF_PushNotification:A_27179] Advance key chain to time_message_encrypted if needed
+                // [REQ:gemF_PushNotification:A_27179#3] Advance key chain to time_message_encrypted if needed
                 if keyGeneration.yearMonth < timeMessageEncrypted {
                     let newKeyGenerations = PushNotificationKeyGenerationManager.advanceTo(
                         targetMonth: timeMessageEncrypted,
@@ -118,7 +123,7 @@ extension PushNotificationCrypto: DependencyKey {
                     throw PushNotificationCryptoError.keyNotFoundForMonth(timeMessageEncrypted)
                 }
 
-                // [REQ:gemF_PushNotification:A_27181] Decrypt payload with AES/GCM-Schlüssel-Jahr-Monat
+                // [REQ:gemF_PushNotification:A_27181#3] Decrypt payload with AES/GCM-Schlüssel-Jahr-Monat
                 let symmetricKey = SymmetricKey(data: targetGeneration.aesGCMKey)
                 let sealedBox = try AES.GCM.SealedBox(combined: cipher)
                 let decryptedData = try AES.GCM.open(sealedBox, using: symmetricKey)
@@ -131,12 +136,18 @@ extension PushNotificationCrypto: DependencyKey {
                 PushNotificationKeyGenerationManager.createInitialSharedSecret()
             },
 
-            initializeKeyChain: { iss, timeISSCreated, keyIdentifier in
+            initializeKeyGeneration: { iss, timeISSCreated, keyIdentifier in
                 let firstKeyGeneration = PushNotificationKeyGenerationManager.createFirstKeyGeneration(
                     iss: iss,
                     timeISSCreated: timeISSCreated
                 )
                 try storage.storeKeyGeneration(keyIdentifier, firstKeyGeneration)
+            },
+
+            purgeKeyGenerations: { keyIdentifier in
+                let months = try storage.loadAllKeyGenerations(keyIdentifier).map(\.yearMonth)
+                guard !months.isEmpty else { return }
+                try storage.deleteKeyGenerations(keyIdentifier, months)
             }
         )
     }()

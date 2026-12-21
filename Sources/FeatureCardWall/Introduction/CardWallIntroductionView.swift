@@ -57,16 +57,7 @@ public struct CardWallIntroductionView: View {
                             .padding(.horizontal)
 
                         VStack(spacing: 0) {
-                            if store.insuranceType != .pKV {
-                                if store.isNFCReady {
-                                    Text(L10n.cdwBtnIntroRecommendation)
-                                        .foregroundColor(Colors.primary)
-                                        .multilineTextAlignment(.leading)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal)
-                                        .font(.body.bold())
-                                }
-
+                            if store.hasEgkAlternative {
                                 Button(action: {
                                     store.send(.advance)
                                 }, label: {
@@ -95,9 +86,7 @@ public struct CardWallIntroductionView: View {
                                 })
                                 .buttonStyle(DefaultButtonStyle())
                                 .background(Colors.systemBackgroundTertiary)
-                                .border(store.isNFCReady ? Colors.primary : Colors.separator,
-                                        width: store.isNFCReady ? 2.0 : 0.5,
-                                        cornerRadius: 16)
+                                .border(Colors.separator, width: 0.5, cornerRadius: 16)
                                 .padding(.bottom)
                                 .disabled(!store.isNFCReady)
                             }
@@ -131,7 +120,22 @@ public struct CardWallIntroductionView: View {
                                     })
                                     .buttonStyle(DefaultButtonStyle())
                                     .background(Colors.systemBackgroundTertiary)
-                                    .border(Colors.separator, width: 0.5, cornerRadius: 16)
+                                    .border(store.hasEgkAlternative ? Colors.primary : Colors.separator,
+                                            width: store.hasEgkAlternative ? 2.0 : 0.5,
+                                            cornerRadius: 16)
+                                    .overlay(alignment: .topLeading) {
+                                        if store.hasEgkAlternative {
+                                            RecommendedBadge()
+                                                .padding(.leading, 16)
+                                                .offset(y: -10)
+                                        }
+                                    }
+                                    .accessibilityLabel(
+                                        Text(store.hasEgkAlternative ? "\(L10n.cdwBtnIntroRecommendation.text). " : "")
+                                            + Text(L10n.cdwBtnIntroExtauth)
+                                            + Text(", ")
+                                            + Text("\(L10n.cdwBtnIntroDirectExtauth.text) \(entry.name)")
+                                    )
                                     .padding(.bottom)
                                     .opacity(store.loading ? 0.4 : 1)
 
@@ -170,13 +174,28 @@ public struct CardWallIntroductionView: View {
                                 })
                                 .buttonStyle(DefaultButtonStyle())
                                 .background(Colors.systemBackgroundTertiary)
-                                .border(Colors.separator, width: 0.5, cornerRadius: 16)
+                                .border(store.hasEgkAlternative ? Colors.primary : Colors.separator,
+                                        width: store.hasEgkAlternative ? 2.0 : 0.5,
+                                        cornerRadius: 16)
+                                .overlay(alignment: .topLeading) {
+                                    if store.hasEgkAlternative {
+                                        RecommendedBadge()
+                                            .padding(.leading, 16)
+                                            .offset(y: -9)
+                                    }
+                                }
+                                .accessibilityLabel(
+                                    Text(store.hasEgkAlternative ? "\(L10n.cdwBtnIntroRecommendation.text). " : "")
+                                        + Text(L10n.cdwBtnIntroExtauth)
+                                        + Text(", ")
+                                        + Text(L10n.cdwBtnIntroExtauthDescription)
+                                )
                             }
                         }
                         .padding()
                     }
 
-                    if store.insuranceType == .pKV {
+                    if !store.hasEgkAlternative {
                         Spacer()
                     } else {
                         VStack(alignment: .leading) {
@@ -240,6 +259,17 @@ public struct CardWallIntroductionView: View {
         .alert($store.scope(state: \.destination?.alert?.alert, action: \.destination.alert))
         .tint(Colors.primary700)
         .navigationViewStyle(StackNavigationViewStyle())
+    }
+}
+
+private struct RecommendedBadge: View {
+    var body: some View {
+        Text(L10n.cdwBtnIntroRecommendation)
+            .font(.subheadline.bold())
+            .foregroundColor(Colors.primary)
+            .padding(.horizontal, 4)
+            .background(Colors.primary100, in: RoundedRectangle(cornerRadius: 4))
+            .accessibilityHidden(true)
     }
 }
 

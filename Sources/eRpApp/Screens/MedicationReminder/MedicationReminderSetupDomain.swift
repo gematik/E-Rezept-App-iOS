@@ -20,6 +20,8 @@
 // For additional notes and disclaimer from gematik and in case of changes by gematik find details in the "Readme" file.
 //
 
+// swiftlint:disable file_length
+
 import CodedError
 import Combine
 import ComposableArchitecture
@@ -28,6 +30,7 @@ import eRpResources
 import FeatureHelpers
 import Foundation
 import IDP
+import UIKit // for UIApplication.openSettingsURLString
 import UserNotifications
 
 @Reducer
@@ -60,9 +63,21 @@ struct MedicationReminderSetupDomain {
         }
 
         @Presents var destination: Destination.State?
+        /// Alert shown when notifications are disabled at the OS level (routes to system settings).
+        @Presents var alert: AlertState<Action.Alert>?
 
         var medicationSchedule: MedicationSchedule
         var focus: Field?
+        /// `true` when OS notifications are not authorized (denied / not determined). While set, the activation
+        /// toggle is displayed as "off" (the reminder cannot fire); tapping it triggers the settings alert /
+        /// system prompt. Set on `onAppear` and updated when the user resolves authorization.
+        var notificationsDisabled = false
+
+        /// The activation toggle's displayed value: the reminder's persisted `isActive`, forced off while
+        /// notifications are unavailable. Tapping the toggle (see `activeToggled`) resolves authorization.
+        var reminderActiveDisplayed: Bool {
+            medicationSchedule.isActive && !notificationsDisabled
+        }
 
         enum Field: Hashable {
             case time(UUID)
@@ -90,9 +105,19 @@ struct MedicationReminderSetupDomain {
     }
 
     enum Action: BindableAction, Equatable {
+        case onAppear
         case addButtonPressed
         case delete(IndexSet)
         case save
+
+        /// The "active" toggle was changed by the user.
+        case activeToggled(Bool)
+        /// Result of the on-appear authorization check: whether notifications are disabled (denied / not determined).
+        case notificationsDisabledChanged(Bool)
+        /// Result of resolving authorization after the user tried to turn the reminder on.
+        case activationAuthorizationResolved(granted: Bool)
+        /// Notifications are denied at the OS level: keep the reminder shown as off and route to settings.
+        case notificationsDenied
 
         case showRepetitionDetails
         case repetitionWeekdayButtonTapped(MedicationSchedule.Weekday)
@@ -106,9 +131,15 @@ struct MedicationReminderSetupDomain {
         case delegate(Delegate)
         case binding(BindingAction<State>)
         case destination(PresentationAction<Destination.Action>)
+        case alert(PresentationAction<Alert>)
 
         enum Delegate: Equatable {
             case saveButtonTapped(MedicationSchedule)
+        }
+
+        enum Alert: Equatable {
+            /// The user opens the system settings to re-enable notifications.
+            case openSettings
         }
     }
 
@@ -116,6 +147,7 @@ struct MedicationReminderSetupDomain {
         BindingReducer()
         Reduce(core)
             .ifLet(\.$destination, action: \.destination)
+            .ifLet(\.$alert, action: \.alert)
     }
 
     @Dependency(\.uuid) var uuid
@@ -123,10 +155,62 @@ struct MedicationReminderSetupDomain {
     @Dependency(\.calendar) var calendar
     @Dependency(\.notificationScheduler) var notificationScheduler
     @Dependency(\.medicationScheduleRepository) var medicationScheduleRepository
+    @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
+    @Dependency(\.openURLHandler) var openURLHandler
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func core(into state: inout State, action: Action) -> Effect<Action> {
         switch action {
+        case .onAppear:
+            // Reflect the OS notification-authorization state on the activation toggle: when notifications are
+            // not authorized (denied / not determined) the toggle is displayed as "off" (the reminder cannot
+            // fire). No alert is shown on appear — only tapping the toggle triggers it.
+            return .run { send in
+                let status = await userNotificationAuthorization.status()
+                await send(.notificationsDisabledChanged(status == .denied || status == .notDetermined))
+            }
+        case let .notificationsDisabledChanged(disabled):
+            state.notificationsDisabled = disabled
+            return .none
+        case let .activeToggled(isOn):
+            // Turning off is always allowed and immediate. Turning on requires notification permission, so we
+            // resolve it before activating (the toggle is displayed off until then via `notificationsDisabled`).
+            guard isOn else {
+                state.medicationSchedule.isActive = false
+                return .none
+            }
+            return .run { send in
+                switch await userNotificationAuthorization.status() {
+                case .denied:
+                    // Cannot re-prompt → keep the reminder shown as off and route the user to the settings.
+                    await send(.notificationsDenied)
+                case .notDetermined:
+                    // First time: ask via the system prompt (no "go to settings" alert here).
+                    let granted = await (try? userNotificationAuthorization
+                        .request([.alert, .sound, .badge])) ?? false
+                    await send(.activationAuthorizationResolved(granted: granted))
+                default: // .authorized / provisional / ephemeral
+                    await send(.activationAuthorizationResolved(granted: true))
+                }
+            }
+        case let .activationAuthorizationResolved(granted):
+            state.notificationsDisabled = !granted
+            if granted {
+                state.medicationSchedule.isActive = true
+            }
+            return .none
+        case .notificationsDenied:
+            state.notificationsDisabled = true
+            state.alert = Self.notificationsDisabledAlert
+            return .none
+        case .alert(.presented(.openSettings)):
+            return .run { _ in
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    _ = await openURLHandler.open(url)
+                }
+            }
+        case .alert:
+            return .none
         case .addButtonPressed:
             let hourComponentSuggestion: Int
             let minuteComponentSuggestion: Int
@@ -225,6 +309,23 @@ struct MedicationReminderSetupDomain {
         case .delegate:
             return .none
         }
+    }
+}
+
+extension MedicationReminderSetupDomain {
+    /// Alert prompting the user to re-enable notifications in the system settings (shown when the OS-level
+    /// notification authorization is `.denied`).
+    static let notificationsDisabledAlert: AlertState<Action.Alert> = AlertState {
+        TextState(L10n.medReminderTxtNotificationsDisabledAlertTitle)
+    } actions: {
+        ButtonState(action: .openSettings) {
+            TextState(L10n.medReminderBtnNotificationsDisabledAlertOpenSettings)
+        }
+        ButtonState(role: .cancel) {
+            TextState(L10n.medReminderBtnNotificationsDisabledAlertCancel)
+        }
+    } message: {
+        TextState(L10n.medReminderTxtNotificationsDisabledAlertMessage)
     }
 }
 
@@ -443,3 +544,5 @@ extension MedicationSchedule.Weekday {
 
 extension MedicationReminderSetupDomain.Destination.State: Equatable {}
 extension MedicationReminderSetupDomain.Destination.Action: Equatable {}
+
+// swiftlint:enable file_length

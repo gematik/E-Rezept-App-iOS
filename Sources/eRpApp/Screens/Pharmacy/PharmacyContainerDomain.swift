@@ -214,7 +214,7 @@ struct PharmacyContainerDomain {
             state.path[id: id, case: \.euRedeemSelection]?
                 .destination = .alert(EURedeemSelectionDomain.AlertStates.noCountryCode)
             return .none
-        case let .path(.element(id: id, action: .instructions(.delegate(delegate)))):
+        case let .path(.element(id: _, action: .instructions(.delegate(delegate)))):
             switch delegate {
             case .continueButtonTapped:
                 state.path.removeLast()

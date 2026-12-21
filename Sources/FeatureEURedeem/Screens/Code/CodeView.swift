@@ -353,7 +353,7 @@ struct QRCodeView: View {
                     Image(uiImage: qrImage)
                         .interpolation(.none)
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
+                        .scaledToFit()
                         .frame(width: 200, height: 200)
                         .background(Colors.systemBackground)
                         .transition(.opacity.animation(.easeInOut(duration: 0.5)))

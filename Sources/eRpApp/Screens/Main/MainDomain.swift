@@ -36,6 +36,7 @@ import Foundation
 import IDP
 import Settings
 import SwiftUI
+import UIKit // for UIApplication.openSettingsURLString
 
 // swiftlint:disable type_body_length file_length
 @Reducer
@@ -84,6 +85,9 @@ struct MainDomain {
             case consentServiceErrorAuthenticate
             case consentServiceErrorRetry
             case goToAppStore
+            case pushNotificationConfirmEnable
+            case pushNotificationDecline
+            case pushNotificationOpenSettings
         }
 
         enum Toast {
@@ -95,10 +99,10 @@ struct MainDomain {
     struct State: Equatable {
         @Shared(.selectedProfileId) var profileId
         @Shared(.isDemoMode) var isDemoMode
-        /// Delete this after iOS 16 deprecation
-        var showIOS16DeprecationBanner: Bool {
-            ProcessInfo().operatingSystemVersion.majorVersion == 16
-        }
+        /// Stateless: reflects the live OS version on every render, unlike the once-per-app-version
+        /// auto-shown `OSDeprecationDomain` modal. See ADR-0001.
+        var showOSDeprecationBanner: Bool = ProcessInfo().operatingSystemVersion.majorVersion < OSDeprecationManager
+            .minimumSupportedMajorVersion
 
         @Presents var destination: Destination.State?
 
@@ -129,8 +133,13 @@ struct MainDomain {
         case showMedicationReminder([UUID])
         /// Hides the `ScannerView`
         case loadDeviceSecurityView
+        /// Fired once when `MainView` appears. Fans out to the individual app-start checks below.
+        case task
         /// Check for forced updates
         case checkForForcedUpdates
+        /// Once-per-app-start check: reconcile every locally-registered profile's pushkey against the
+        /// current APNs token. [REQ:gemF_PushNotification:A_27171#2]
+        case reconcilePushNotificationRegistrations
         /// Tapping the demo mode banner can also turn the demo mode off
         case turnOffDemoMode
         /// Tapping the OS deprecation banner shows more information
@@ -168,6 +177,13 @@ struct MainDomain {
             case showDrawer(DrawerEvaluation.DrawerEvaluationResult)
             case grantChargeItemsConsentActivate(ConsentService.GrantResult)
             case showUpdateAlertResponse(Bool)
+            /// Result of checking whether the profile is now actually authenticated after the CardWall
+            /// sheet was dismissed (covers both a real login success and a user-cancel, which collapse
+            /// to the same `.destination(.dismiss)` action).
+            case cardWallAuthenticationChecked(profileId: UUID, isAuthenticated: Bool)
+            /// Which push-notification onboarding alert variant to present (consent-ask vs. "go to
+            /// settings"), depending on whether OS-level push authorization was already denied.
+            case presentPushNotificationOnboarding(profileId: UUID, authorizationDenied: Bool)
         }
     }
 
@@ -215,12 +231,16 @@ struct MainDomain {
     @Dependency(\.fhirDateFormatter) var fhirDateFormatter: FHIRDateFormatter
     @Dependency(\.userDataStore) var userDataStore: UserDataStore
     @Dependency(\.deviceSecurityManager) var deviceSecurityManager
+    @Dependency(\.osDeprecationManager) var osDeprecationManager: OSDeprecationManager
     @Dependency(\.profileSecureDataWiper) var profileSecureDataWiper: ProfileSecureDataWiper
     @Dependency(\.consentService) var consentService: ConsentService
     @Dependency(\.profileDataStore) var profileDataStore
     @Dependency(\.router) var router: Routing
     @Dependency(\.drawerEvaluation) var drawerEvaluation: DrawerEvaluation
     @Dependency(\.updateChecker) var updateChecker: UpdateChecker
+    @Dependency(\.pushNotificationRegistrationService) var pushNotificationRegistrationService
+    @Dependency(\.userSessionProvider) var userSessionProvider: UserSessionProvider
+    @Dependency(\.apnsRegistrationService) var apnsRegistrationService: APNSRegistrationService
 
     var environment: Environment {
         .init(
@@ -263,7 +283,7 @@ struct MainDomain {
             }
         case .osDeprecationBannerTapped:
             state.destination = .osDeprecation(
-                OSDeprecationDomain.State(version: "16")
+                OSDeprecationDomain.State(version: osDeprecationManager.currentOSVersion())
             )
             return .none
         case let .prescriptionList(action: .profilePictureViewTapped(profile)):
@@ -297,9 +317,26 @@ struct MainDomain {
             )
         case let .response(.loadDeviceSecurityViewReceived(deviceSecurityState)):
             if let deviceSecurityState {
+                // Device security takes priority over the OS-deprecation notice for the single
+                // destination slot; the notice simply waits for a later qualifying launch. See ADR-0001.
                 state.destination = .deviceSecurity(deviceSecurityState)
+            } else if osDeprecationManager.shouldPresentNoticeAutomatically() {
+                state.destination = .osDeprecation(
+                    OSDeprecationDomain.State(version: osDeprecationManager.currentOSVersion())
+                )
+                osDeprecationManager.markNoticeShown()
             }
             return .none
+        case .task:
+            return .merge(
+                // [REQ:BSI-eRp-ePA:O.Arch_10#2] Trigger for the update check
+                .send(.checkForForcedUpdates),
+                // [REQ:gemF_PushNotification:A_27171#3] Once-per-app-start pushkey reconciliation
+                .send(.reconcilePushNotificationRegistrations),
+                // Ask profiles that were already authenticated at launch — the card wall/ext-auth
+                // triggers below only fire on a fresh login.
+                checkFirstLoginPushOnboarding(profileId: userSession.profileId)
+            )
         case .checkForForcedUpdates:
             // [REQ:BSI-eRp-ePA:O.Arch_10#3] The actual business logic for the update check
             return .run { [updateChecked = state.updateChecked] send in
@@ -317,6 +354,10 @@ struct MainDomain {
                 state.destination = .alert(AlertStates.forcedUpdateAlert())
             }
             return .none
+        case .reconcilePushNotificationRegistrations:
+            return .run { _ in
+                await pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded()
+            }
         case let .externalLogin(url):
             // [REQ:BSI-eRp-ePA:O.Source_1#7] redirect into correct domain
             // [REQ:gemSpec_IDP_Frontend:A_22301-01#6|3] Redirect into ExtAuthPendingDomain
@@ -384,6 +425,14 @@ struct MainDomain {
         case .prescriptionList(action: .response(.showInsuranceTypeSelectionSheetReceived)):
             state.destination = .welcomeDrawer
             return .none
+        case .prescriptionList(action: .response(.loadRemotePrescriptionsAndSaveReceived(.value))):
+            // [REQ:gemF_PushNotification:A_27171#5] Active-profile catch-up: this confirms the profile is
+            // authenticated right now, catching the case where it wasn't yet when
+            // .reconcilePushNotificationRegistrations ran at app start.
+            let profileId = environment.userSession.profileId
+            return .run { _ in
+                _ = try? await pushNotificationRegistrationService.reconcilePushkeyIfNeeded(profileId)
+            }
         case let .prescriptionList(action: .diGaDetailViewTapped(prescription, profile)):
             guard let diGaInfo = prescription.erxTask.deviceRequest?.diGaInfo else { return .none }
             state.destination = .diGaDetail(DiGaDetailDomain.State(
@@ -416,14 +465,66 @@ struct MainDomain {
             state.destination = .prescriptionArchive(.init())
             return .none
         case .destination(.dismiss):
-            if state.destination.is(\.cardWall) {
-                return .send(.prescriptionList(action: .loadRemotePrescriptionsAndSave))
-            }
-            return .none
-        case .destination(.presented(.cardWall(action: .delegate(.close)))),
-             .extAuthPending(action: .hide):
+            // NFC/CAN+PIN card wall logins dismiss themselves via `@Dependency(\.dismiss)` instead of
+            // sending `.delegate(.close)`, which only surfaces here as a plain `.dismiss` — this is the
+            // real "did the login succeed" checkpoint for that flow.
+            guard state.destination.is(\.cardWall) else { return .none }
+            return .merge(
+                .send(.prescriptionList(action: .loadRemotePrescriptionsAndSave)),
+                checkFirstLoginPushOnboarding(profileId: userSession.profileId)
+            )
+        case .destination(.presented(.cardWall(action: .delegate(.close)))):
+            // Only sent when handing off to an external authenticator (gID/Fasttrack) via Safari — not
+            // a completed login. The real completion for that path arrives via `.extAuthPending(.hide)`.
             state.destination = nil
             return .send(.prescriptionList(action: .loadRemotePrescriptionsAndSave))
+        case .extAuthPending(action: .hide):
+            state.destination = nil
+            return .merge(
+                .send(.prescriptionList(action: .loadRemotePrescriptionsAndSave)),
+                checkFirstLoginPushOnboarding(profileId: userSession.profileId)
+            )
+        case let .response(.cardWallAuthenticationChecked(profileId, isAuthenticated)):
+            guard isAuthenticated,
+                  !pushNotificationRegistrationService.hasPresentedConsentAlert(profileId)
+            else { return .none }
+            return .run { send in
+                let denied = await apnsRegistrationService.isAuthorizationDenied()
+                await send(.response(
+                    .presentPushNotificationOnboarding(profileId: profileId, authorizationDenied: denied)
+                ))
+            }
+        case let .response(.presentPushNotificationOnboarding(profileId, authorizationDenied)):
+            guard state.destination == nil else { return .none }
+            // Only mark as presented once the real yes/no consent question is actually shown — the
+            // settings redirect doesn't count, so the real question still gets asked once permission is
+            // fixed. Shares the same "asked once" flag as the Settings-screen consent prompt
+            // (PushNotificationChannelsDomain).
+            if authorizationDenied {
+                state.destination = .alert(AlertStates.pushNotificationSettingsAlert)
+            } else {
+                pushNotificationRegistrationService.markConsentAlertPresented(profileId)
+                state.destination = .alert(AlertStates.pushNotificationConsentAlert)
+            }
+            return .none
+        case .destination(.presented(.alert(.pushNotificationDecline))):
+            state.destination = nil
+            return .none
+        case .destination(.presented(.alert(.pushNotificationConfirmEnable))):
+            state.destination = nil
+            let profileId = userSession.profileId
+            // [REQ:gemF_PushNotification:A_27172#3] Register the pusher and subscribe to all channels in
+            // one reusable service call; this internally requests OS push authorization via APNs first.
+            return .run { _ in
+                _ = try? await pushNotificationRegistrationService.registerAndSubscribeAllChannels(profileId)
+            }
+        case .destination(.presented(.alert(.pushNotificationOpenSettings))):
+            state.destination = nil
+            @Dependency(\.openURLHandler) var openURLHandler
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { return .none }
+            return .run { _ in
+                _ = await openURLHandler.open(url)
+            }
         case .destination(.presented(.prescriptionArchive(action: .delegate(.close)))),
              .destination(.presented(.prescriptionDetail(action: .delegate(.close)))):
             state.destination = nil
@@ -664,7 +765,11 @@ struct MainDomain {
                 .prescriptionDetail(action: .destination(.presented(.matrixCode(.delegate(.euRedeemButtonTapped)))))
             )
         ),
-        .destination(.presented(.prescriptionDetail(action: .delegate(.euRedeemButtonTapped)))):
+        .destination(.presented(.prescriptionDetail(action: .delegate(.euRedeemButtonTapped)))),
+        .path(.element(
+            id: _,
+            action: .redeemMethods(.destination(.presented(.matrixCode(.delegate(.euRedeemButtonTapped)))))
+        )):
             state.destination = nil
             let prescriptions = state.prescriptionListState.openPrescriptions
             return .run { send in
@@ -840,6 +945,30 @@ struct MainDomain {
              .extAuthPending,
              .horizontalProfileSelection:
             return .none
+        }
+    }
+
+    /// Checks whether `profileId` just became authenticated after a card wall dismissal (which is
+    /// otherwise ambiguous between a completed login and a user-cancel), and if so — and this profile
+    /// hasn't been asked before — kicks off the push-notification onboarding response chain. Skips the
+    /// async round-trip once the profile has already been asked.
+    private func checkFirstLoginPushOnboarding(profileId: UUID) -> Effect<Action> {
+        guard !pushNotificationRegistrationService.hasPresentedConsentAlert(profileId) else { return .none }
+        return .run { send in
+            let loginHandler = userSessionProvider.userSession(for: profileId).idpSessionLoginHandler
+            let isAuthenticated: Bool
+            do {
+                switch try await loginHandler.isAuthenticated().async() {
+                case .success(true): isAuthenticated = true
+                default: isAuthenticated = false
+                }
+            } catch {
+                isAuthenticated = false
+            }
+            await send(.response(.cardWallAuthenticationChecked(
+                profileId: profileId,
+                isAuthenticated: isAuthenticated
+            )))
         }
     }
 }

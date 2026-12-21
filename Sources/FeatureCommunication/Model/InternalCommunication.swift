@@ -28,6 +28,8 @@ public struct InternalCommunication: Identifiable, Equatable {
     let sender: String = "E-Rezept App Team"
     var messages: [Message]
 
+    var isArchived = false
+
     var latestUpdate: Date? {
         messages.map(\.timestamp).max()
     }

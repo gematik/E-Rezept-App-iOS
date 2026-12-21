@@ -113,7 +113,7 @@ struct Snapshot<Content: View>: View {
         ZStack {
             image?
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
         }
         .onAppear {
             snapshotting

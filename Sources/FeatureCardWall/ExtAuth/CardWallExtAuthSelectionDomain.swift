@@ -216,7 +216,7 @@ public struct CardWallExtAuthSelectionDomain {
                 }
 
                 // [REQ:gemSpec_IDP_Frontend:A_22313-01] Universal link options
-                await openURLHandler.openWithOptions(url, [.universalLinksOnly: false])
+                _ = await openURLHandler.openWithOptions(url, [.universalLinksOnly: false])
                 await send(.response(.openURL(true)))
             }
         case let .response(.openURL(successful)):
@@ -250,12 +250,12 @@ public struct CardWallExtAuthSelectionDomain {
         case .destination(.presented(.contactSheet(.contactByTelephone))):
             guard let url = URL(string: "tel:+498002773777") else { return .none }
             return .run { _ in
-                await openURLHandler.open(url)
+                _ = await openURLHandler.open(url)
             }
         case .destination(.presented(.contactSheet(.contactByMail))):
             guard let url = URL(string: "mailto:app-feedback@gematik.de") else { return .none }
             return .run { _ in
-                await openURLHandler.open(url)
+                _ = await openURLHandler.open(url)
             }
         case let .filteredKKList(search):
             if let kkList = state.kkList {

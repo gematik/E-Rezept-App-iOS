@@ -24,22 +24,26 @@ import ComposableArchitecture
 import eRpStyleKit
 import SwiftUI
 
+/// Decoupled from any one domain so both the order detail screen and the communication module can
+/// present it.
 struct EuRevokeView: View {
-    @Bindable var store: StoreOf<OrderDetailDomain>
+    let isDeleted: Bool
+    let onClose: () -> Void
+    let onRevoke: () -> Void
 
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
             HStack {
                 Spacer()
                 CloseButton {
-                    store.send(.resetNavigation)
+                    onClose()
                 }
             }
             .padding(.horizontal)
 
             ScrollView {
                 VStack(alignment: .center, spacing: 24) {
-                    if store.isDeleted {
+                    if isDeleted {
                         Image(systemName: SFSymbolName.checkmarkCircle)
                             .font(.system(size: 48))
                             .foregroundColor(Colors.secondary700)
@@ -63,7 +67,7 @@ struct EuRevokeView: View {
                                 .foregroundStyle(Colors.systemLabelSecondary)
 
                             Button {
-                                store.send(.euRevokePermission)
+                                onRevoke()
                             } label: {
                                 Text(L10n.ordDetailEuRevokeBtnRevokeCode)
                             }

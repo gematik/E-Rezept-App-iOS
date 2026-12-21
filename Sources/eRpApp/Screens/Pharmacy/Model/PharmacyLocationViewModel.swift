@@ -24,6 +24,7 @@ import ComposableCoreLocation
 import Dependencies
 import eRpKit
 import eRpStyleKit
+import FeatureHelpers
 import Foundation
 import OpenSSL
 import SwiftUI

@@ -70,5 +70,11 @@
         "text": "**✅ T-recepter tilgængelige**\nT-recepter kan nu modtages og vises korrekt. T-recepter bruges til visse lægemidler med særlige sikkerhedskrav.\n\n**⚙️ Indstillinger ryddet op**\nProfilindstillingerne er blevet revideret og gjort tydeligere.\n\n**🔐 Forbedret login**\nRegistrering i forsikringsappen er nu hurtigere.\n\n**🛡 Sporing fjernet**\nVi har fjernet sporingsværktøjet fra appen. Der indsamles ikke længere data om appens brug.\n\n**♿ Mere tilgængelighed**\nTekster med forklarende noter kan nu læses i deres fulde længde, selv med forstørrede skriftstørrelser.",
         "timestamp": "2026-07-20T08:00:00.000Z",
         "version": "1.38.0"
+    },
+    {
+        "id": "14",
+        "text": "**🗞️ Push-notifikationer tilgængelige**\nPush-notifikationer kan nu modtages for forskellige begivenheder. Disse inkluderer nye e-recepter, statusændringer for indløste e-recepter eller beskeder fra apoteket.\n\n**♿ Rapportér barrierer**\nTilgængelighedsbarrierer og problemer kan nu rapporteres direkte via appen. Under \"Indstillinger\" → \"Kontakt\" → \"Rapporter en barriere\" finder du instruktioner om, hvordan du rapporterer et problem, og du kan derefter sende en forudskrevet e-mail til vores app-team.\n\n**🔑 Sundheds-ID er nu den foretrukne loginmetode**\nFra og med denne version er login med gID den foretrukne metode.\n\n**📱 iOS 17 vil ikke længere blive understøttet i en fremtidig version**\nDette er en af ​​de sidste versioner, der understøtter iOS 17. Opdater venligst din enhed til iOS 18 eller nyere for at fortsætte med at bruge appen.",
+        "timestamp": "2026-09-21T08:00:00.000Z",
+        "version": "1.39.0"
     }
 ]

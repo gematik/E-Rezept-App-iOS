@@ -37,7 +37,7 @@ extension String {
     /// Finds the closest local for a given country code in all app supported localizations,
     /// otherwise returns current local
     private func findPrimaryLocale(for countryCode: String?) -> String {
-        let defaultLocal = Locale.autoupdatingCurrent.identifier
+        let defaultLocal = "en-GB"
         guard let countryCode else { return defaultLocal }
         let bestMatch = Bundle.main.localizations.first { identifier in
             let locale = Locale(identifier: identifier)

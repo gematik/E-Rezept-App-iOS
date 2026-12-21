@@ -96,7 +96,7 @@ class SelfPayerWarningUITests: XCTestCase {
         let editAdressScreen = redeemScreen
             .tapEditAddress()
 
-        editAdressScreen.setPhoneNumber("1234567890")
+        editAdressScreen.setPhoneNumber("00491234567890")
         try await editAdressScreen.tapSave()
 
         // Check if All 3 Warning 231

@@ -28,10 +28,6 @@ final class MockRedeemInputValidator: RedeemInputValidator {
     var service: RedeemServiceOption = .noService
     var returnValue: Validity!
 
-    func isValid(version _: Int) -> Validity {
-        returnValue
-    }
-
     func isValid(name _: String?) -> Validity {
         returnValue
     }

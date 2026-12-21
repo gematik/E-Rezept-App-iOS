@@ -288,22 +288,8 @@ final class OrderDetailViewSnapshotTests: ERPSnapshotTestCase {
     }
 
     func testEuRevokeView_Valid() {
-        let order = Order(
-            orderId: "test",
-            communications: [communicationDispRequest],
-            chargeItems: []
-        )
         let sut = NavigationStack {
-            EuRevokeView(
-                store: StoreOf<OrderDetailDomain>(
-                    initialState: .init(
-                        communicationMessage: Shared(value: CommunicationMessage.order(order)),
-                        erxTasks: IdentifiedArray(arrayLiteral: ErxTask.Fixtures.erxTask1)
-                    )
-                ) {
-                    EmptyReducer()
-                }
-            )
+            EuRevokeView(isDeleted: false, onClose: {}, onRevoke: {})
         }
         assertSnapshots(of: sut, as: snapshotModiOnDevices())
         assertSnapshots(of: sut, as: snapshotModiOnDevicesWithAccessibility())
@@ -311,24 +297,8 @@ final class OrderDetailViewSnapshotTests: ERPSnapshotTestCase {
     }
 
     func testEuRevokeView_Deleted() {
-        let order = Order(
-            orderId: "test",
-            communications: [communicationDispRequest],
-            chargeItems: []
-        )
-        var state = OrderDetailDomain.State(
-            communicationMessage: Shared(value: CommunicationMessage.order(order)),
-            erxTasks: IdentifiedArray(arrayLiteral: ErxTask.Fixtures.erxTask1)
-        )
-        state.isDeleted = true
         let sut = NavigationStack {
-            EuRevokeView(
-                store: StoreOf<OrderDetailDomain>(
-                    initialState: state
-                ) {
-                    EmptyReducer()
-                }
-            )
+            EuRevokeView(isDeleted: true, onClose: {}, onRevoke: {})
         }
         assertSnapshots(of: sut, as: snapshotModiOnDevices())
         assertSnapshots(of: sut, as: snapshotModiOnDevicesWithAccessibility())

@@ -1,3 +1,28 @@
+# Release 1.39.0
+
+### Features (5 changes)
+
+- [add pull-to-refresh for messages and messagedetails]
+- [Add iOS 17 deprecation dialog + deprecationmanager for future usecases]
+- [Add "report barrier" to settings]
+- [Ask for push notification permission after first login]
+- [List all registered pushers for an user]
+
+### Bug fixes (2 changes)
+
+- [Fix: cancel medication reminders when deleting a profile]
+- [Fix navigation and message title for EU redeem]
+
+### Internal changes (2 changes)
+
+- [Add masking of potential secret values for DebugLiveLogger]
+- [Fix audit generator not handling gemF correctly]
+
+### changed (2 changes)
+
+- [Recommend GesundheitsID over Gesundheitskarte]
+- [Rework notification permission handling for Medication Reminder]
+
 # Release 1.38.0
 
 ### Features (3 changes)

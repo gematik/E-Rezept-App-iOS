@@ -351,6 +351,51 @@ final class ErxTaskFHIRClientTests: XCTestCase {
             }
     }
 
+    func testSendCommunicationWithSuccess() {
+        let responseFilePath = load(resource: "redeemOrderResponse", directory: .gem_wf_v1_4)
+
+        var counter = 0
+        stub(
+            condition: isPath("/Communication")
+                && isMethodPOST()
+                && hasBody(expectedRequestBody)
+        ) { _ in
+            counter += 1
+            // Note: this response is not validated nor used
+            return fixture(filePath: responseFilePath, headers: ["Content-Type": "application/json"])
+        }
+
+        sut.sendCommunication(order: inputOrder)
+            .testWait { error in
+                fail("unexpected fail with error: \(error)")
+            } expectations: { order in
+                expect(counter) == 1
+                expect(order).to(equal(self.inputOrder))
+            }
+    }
+
+    func testSendCommunicationWithNetworkError() {
+        let expectedError = URLError(.notConnectedToInternet)
+
+        var counter = 0
+        stub(
+            condition: isPath("/Communication")
+                && isMethodPOST()
+                && hasBody(expectedRequestBody)
+        ) { _ in
+            counter += 1
+            return HTTPStubsResponse(error: expectedError)
+        }
+
+        sut.sendCommunication(order: inputOrder)
+            .testWait { error in
+                expect(counter) == 1
+                expect(error) == .http(.init(httpClientError: .httpError(expectedError), operationOutcome: nil))
+            } expectations: { _ in
+                fail("this test should raise an error instead")
+            }
+    }
+
     func testCommunicationResourceWithSuccess() {
         let expectedResponse = load(
             resource: "erxCommunicationReplyResponse",
@@ -493,7 +538,7 @@ final class ErxTaskFHIRClientTests: XCTestCase {
 
     // swiftlint:disable line_length
     private var expectedRequestBody: Data = .init(
-        "{\"basedOn\":[{\"reference\":\"Task\\/39c67d5b-1df3-11b2-80b4-783a425d8e87\\/$accept?ac=777bea0e13cc9c42ceec14aec3ddee2263325dc2c6c699db115f58fe423607ea\"}],\"extension\":[{\"url\":\"https:\\/\\/gematik.de\\/fhir\\/erp\\/StructureDefinition\\/GEM_ERP_EX_PrescriptionType\",\"valueCoding\":{\"code\":\"160\",\"system\":\"https:\\/\\/gematik.de\\/fhir\\/erp\\/CodeSystem\\/GEM_ERP_CS_FlowType\"}}],\"identifier\":[{\"system\":\"https:\\/\\/gematik.de\\/fhir\\/NamingSystem\\/OrderID\",\"value\":\"d58894dd-c93c-4841-b6f6-4ac4cda4922f\"}],\"meta\":{\"profile\":[\"https:\\/\\/gematik.de\\/fhir\\/erp\\/StructureDefinition\\/GEM_ERP_PR_Communication_DispReq|1.5\"]},\"payload\":[{\"contentString\":\"{\\\"address\\\":[\\\"Schloss Bran\\\",\\\"Strada General Traian Moșoiu 24\\\",\\\"Bran 507025\\\",\\\"Rumänien\\\"],\\\"hint\\\":\\\"Nur bei Tageslicht liefern!\\\",\\\"name\\\":\\\"Graf Dracula\\\",\\\"phone\\\":\\\"666 999 666\\\",\\\"supplyOptionsType\\\":\\\"shipment\\\",\\\"version\\\":1}\"}],\"recipient\":[{\"identifier\":{\"system\":\"https:\\/\\/gematik.de\\/fhir\\/sid\\/telematik-id\",\"value\":\"606358757\"}}],\"resourceType\":\"Communication\",\"status\":\"unknown\"}"
+        "{\"basedOn\":[{\"reference\":\"Task\\/39c67d5b-1df3-11b2-80b4-783a425d8e87\\/$accept?ac=777bea0e13cc9c42ceec14aec3ddee2263325dc2c6c699db115f58fe423607ea\"}],\"extension\":[{\"url\":\"https:\\/\\/gematik.de\\/fhir\\/erp\\/StructureDefinition\\/GEM_ERP_EX_PrescriptionType\",\"valueCoding\":{\"code\":\"160\",\"system\":\"https:\\/\\/gematik.de\\/fhir\\/erp\\/CodeSystem\\/GEM_ERP_CS_FlowType\"}}],\"identifier\":[{\"system\":\"https:\\/\\/gematik.de\\/fhir\\/NamingSystem\\/OrderID\",\"value\":\"d58894dd-c93c-4841-b6f6-4ac4cda4922f\"}],\"meta\":{\"profile\":[\"https:\\/\\/gematik.de\\/fhir\\/erp\\/StructureDefinition\\/GEM_ERP_PR_Communication_DispReq|1.6\"]},\"payload\":[{\"contentString\":\"{\\\"address\\\":[\\\"Schloss Bran\\\",\\\"Strada General Traian Moșoiu 24\\\",\\\"Bran 507025\\\",\\\"Rumänien\\\"],\\\"hint\\\":\\\"Nur bei Tageslicht liefern!\\\",\\\"name\\\":\\\"Graf Dracula\\\",\\\"phone\\\":\\\"666 999 666\\\",\\\"supplyOptionsType\\\":\\\"shipment\\\",\\\"version\\\":1}\"}],\"recipient\":[{\"identifier\":{\"system\":\"https:\\/\\/gematik.de\\/fhir\\/sid\\/telematik-id\",\"value\":\"606358757\"}}],\"resourceType\":\"Communication\",\"status\":\"unknown\"}"
             .utf8
     )
 

@@ -107,10 +107,10 @@ final class MatrixCodeDomainTests: XCTestCase {
         await store.receive(.response(.groupedMatrixCodeImageReceived(expectedA))) { sut in
             sut.groupedLoadingState = expectedA
         }
+        await store.receive(.response(.redeemedOnSavedReceived(false)))
         await store.receive(.response(.singleMatrixCodeImageReceived(expectedB))) { sut in
             sut.singleLoadingState = expectedB
         }
-        await store.receive(.response(.redeemedOnSavedReceived(false)))
     }
 
     func testGenerateErxChargeItemDataMatrixCodeDoesNotRedeem() async {
@@ -269,7 +269,7 @@ final class MatrixCodeDomainTests: XCTestCase {
                 ]
             ),
             .init(
-                identifier: UUID(2),
+                identifier: UUID(1),
                 image: mockDMCGenerator.uiImage,
                 chunk: [
                     ErxTask.Fixtures.erxTask4,
@@ -280,7 +280,7 @@ final class MatrixCodeDomainTests: XCTestCase {
         let expectedGrouped: MatrixCodeDomain.ImageLoadingState = .value(.init(uniqueElements: expectedGroupedElements))
 
         let expectedSingleElements: [MatrixCodeDomain.State.IdentifiedImage] = [
-            .init(identifier: UUID(1), image: mockDMCGenerator.uiImage, chunk: [ErxTask.Fixtures.erxTask1]),
+            .init(identifier: UUID(2), image: mockDMCGenerator.uiImage, chunk: [ErxTask.Fixtures.erxTask1]),
             .init(identifier: UUID(3), image: mockDMCGenerator.uiImage, chunk: [ErxTask.Fixtures.erxTask2]),
             .init(identifier: UUID(4), image: mockDMCGenerator.uiImage, chunk: [ErxTask.Fixtures.erxTask3]),
             .init(identifier: UUID(5), image: mockDMCGenerator.uiImage, chunk: [ErxTask.Fixtures.erxTask4]),
@@ -291,11 +291,11 @@ final class MatrixCodeDomainTests: XCTestCase {
         await store.receive(.response(.groupedMatrixCodeImageReceived(expectedGrouped))) { state in
             state.groupedLoadingState = expectedGrouped
         }
+        await store.receive(.response(.redeemedOnSavedReceived(true)))
+
         await store.receive(.response(.singleMatrixCodeImageReceived(expectedSingle))) { state in
             state.singleLoadingState = expectedSingle
         }
-
-        await store.receive(.response(.redeemedOnSavedReceived(true)))
 
         await store.finish()
     }
