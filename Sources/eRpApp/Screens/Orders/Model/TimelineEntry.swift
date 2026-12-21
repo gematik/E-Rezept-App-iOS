@@ -117,9 +117,10 @@ enum TimelineEntry: Equatable, Identifiable {
         case let .euEntry(communication, _):
             var body = ""
             var header = ""
-            let code = communication.euAccessCode?.countryCode ?? L10n.ordDetailMsgsTxtUnknownCountry.text
+            let code = communication.countryCode
             let local = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "de_DE")
-            let countryName = local.localizedString(forRegionCode: code) ?? L10n.ordDetailMsgsTxtUnknownCountry.text
+            let countryName = local.localizedString(forRegionCode: code ?? "") ?? L10n.ordDetailMsgsTxtUnknownCountry
+                .text
             switch communication.eventType {
             case .createdAccessCode:
                 body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
@@ -133,7 +134,7 @@ enum TimelineEntry: Equatable, Identifiable {
 
                     let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
                         .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
-                    body.append(message)
+                    body.append(" \(message)")
                 }
 
                 header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
@@ -149,13 +150,13 @@ enum TimelineEntry: Equatable, Identifiable {
 
                     let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
                         .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
-                    body.append(message)
+                    body.append(" \(message)")
                 }
 
                 header = L10n.ordDetailMsgsTxtEuRefreshHeader.text
             case let .deletedAccessCode(origin):
                 body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
-                body.append(L10n.ordDetailMsgsTxtEuDeleteBody(countryName).text)
+                body.append(" \(L10n.ordDetailMsgsTxtEuDeleteBody(countryName).text)")
 
                 if origin == .created {
                     header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
@@ -174,7 +175,7 @@ enum TimelineEntry: Equatable, Identifiable {
                 body = L10n.ordDetailMsgsTxtEuUnknownBody.text
             }
 
-            return "**\(header)**\n\(body)"
+            return "**\(header.trimmingCharacters(in: .whitespacesAndNewlines))**\n\(body)"
         case let .internalCommunication(message):
             return message.text
         }

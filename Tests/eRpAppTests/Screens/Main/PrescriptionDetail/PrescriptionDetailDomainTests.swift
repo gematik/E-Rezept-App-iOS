@@ -782,6 +782,25 @@ final class PrescriptionDetailDomainTests: XCTestCase {
             $0.destination = .medicationReminder(.init(medicationSchedule: medicationSchedule))
         }
     }
+
+    func testMedicationReminderState_readsOffWhenNotificationsDisabled() {
+        // An active medication schedule, so the row reads "on" only while notifications are authorized.
+        var state = PrescriptionDetailDomain.State(
+            prescription: .init(erxTask: .init(
+                identifier: "identifier",
+                status: .ready,
+                flowType: .pharmacyOnly,
+                medicationSchedule: Self.Fixtures.medicationSchedule // isActive == true
+            )),
+            isArchived: false
+        )
+
+        state.notificationsDisabled = false
+        expect(state.medicationReminderState) == L10n.prscDtlTxtMedicationReminderOn.text
+
+        state.notificationsDisabled = true
+        expect(state.medicationReminderState) == L10n.prscDtlTxtMedicationReminderOff.text
+    }
 }
 
 extension PrescriptionDetailDomainTests {

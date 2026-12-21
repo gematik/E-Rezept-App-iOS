@@ -25,6 +25,7 @@ import ComposableArchitecture
 import eRpKit
 import eRpStyleKit
 import FeatureCardWall
+import FeatureHelpers
 import Perception
 import Pharmacy
 import SwiftUI

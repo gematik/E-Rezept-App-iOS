@@ -55,9 +55,9 @@ struct ActiveNotificationSet {
 
 extension NotificationScheduler: DependencyKey {
     static var liveValue: NotificationScheduler {
-        let notificationCenter = UNUserNotificationCenter.current()
         @Dependency(\.calendar) var calendar
         @Dependency(\.uuid) var uuid
+        @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
 
         return NotificationScheduler(
             schedule: { medicationSchedules in
@@ -70,12 +70,12 @@ extension NotificationScheduler: DependencyKey {
                 )
 
                 for reminderNotificationRequest in notificationRequests {
-                    try await notificationCenter.add(reminderNotificationRequest)
+                    try await UNUserNotificationCenter.current().add(reminderNotificationRequest)
                 }
             },
 
             cancelAllPendingRequests: {
-                notificationCenter.removeAllPendingNotificationRequests()
+                UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
             },
 
             removeDeliveredNotification: { _ in
@@ -83,11 +83,11 @@ extension NotificationScheduler: DependencyKey {
             },
 
             requestAuthorization: {
-                try await notificationCenter.requestAuthorization(options: $0)
+                try await userNotificationAuthorization.request($0)
             },
 
             isAuthorized: {
-                await notificationCenter.notificationSettings().authorizationStatus == .authorized
+                await userNotificationAuthorization.status() == .authorized
             }
         )
     }

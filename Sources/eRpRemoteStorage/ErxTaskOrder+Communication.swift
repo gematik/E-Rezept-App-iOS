@@ -25,16 +25,6 @@ import Foundation
 import ModelsR4
 import Sharing
 
-extension SharedReaderKey
-    where Self == AppStorageKey<Bool>.Default {
-    /// A key to determine whether the app should use the 1.5 workflow for sending communications. This is intended for
-    /// usage on test systems that already implement workflow 1.5 whereas production systems still use 1.4. As soon as
-    /// production uses workflow 1.5, this key should be removed.
-    public static var useWorkflow16ForSending: Self {
-        Self[.appStorage("use_workflow_1_5_for_sending_communications"), default: false]
-    }
-}
-
 extension ErxTaskOrder {
     func asCommunicationResource(
         encoder: JSONEncoder = {
@@ -52,11 +42,8 @@ extension ErxTaskOrder {
     }
 
     private func createFHIRCommunication() throws -> Communication {
-        @Shared(.useWorkflow16ForSending) var useWorkflow16: Bool
-
-        // Use this from 01.07.2026
-        // return try createFHIRCommunication(version: .v1_6_1)
-        return try createFHIRCommunication(version: useWorkflow16 ? .v1_6_1 : .v1_5_2)
+        // place future version handling here, from 01.10.2026 on workflow 1.6.1 is the only supported version.
+        try createFHIRCommunication(version: .v1_6_1)
     }
 
     private func createFHIRCommunication(version: Workflow.Version) throws -> Communication {

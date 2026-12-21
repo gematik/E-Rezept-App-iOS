@@ -57,8 +57,7 @@ public struct InstructionsView: View {
                         InstructionStepView(
                             stepNumber: L10n.euredeemInstructionsStep1Title,
                             description: L10n.euredeemInstructionsStep1Description(
-                                stringFor(
-                                    rawKey: L10n.euredeemInstructionsStep1RegionalDescription.rawKey,
+                                L10n.euredeemInstructionsStep1RegionalDescription.rawKey.localizedStringFor(
                                     countryCode: store.countryCode
                                 ) ?? L10n.euredeemInstructionsStep1RegionalDescription.text
                             )
@@ -80,8 +79,7 @@ public struct InstructionsView: View {
                         InstructionStepView(
                             stepNumber: L10n.euredeemInstructionsStep4Title,
                             description: L10n.euredeemInstructionsStep4Description(
-                                stringFor(
-                                    rawKey: L10n.euredeemInstructionsStep4RegionalDescription.rawKey,
+                                L10n.euredeemInstructionsStep4RegionalDescription.rawKey.localizedStringFor(
                                     countryCode: store.countryCode
                                 ) ?? L10n.euredeemInstructionsStep4RegionalDescription.text
                             )
@@ -141,34 +139,6 @@ public struct InstructionsView: View {
     private var attributedSubtitle: AttributedString {
         let text = L10n.euredeemInstructionsSubtitleWith(L10n.euredeemInstructionsLink.text).text
         return (try? AttributedString(markdown: text)) ?? AttributedString(text)
-    }
-}
-
-extension InstructionsView {
-    /// Localizes a raw key for a specific country code if supported, otherwise returns nil
-    private func stringFor(rawKey: String, countryCode: String?) -> String? {
-        guard let bundlePath = Bundle.resourceBundle.path(
-            forResource: findPrimaryLocale(for: countryCode),
-            ofType: "lproj"
-        ),
-            let bundle = Bundle(path: bundlePath)
-        else { return nil }
-        return String(format: NSLocalizedString(rawKey, bundle: bundle, comment: ""), arguments: [])
-    }
-
-    /// Finds the closest local for a given country code in all app supported localizations,
-    /// otherwise returns default (en-GB)
-    private func findPrimaryLocale(for countryCode: String?) -> String {
-        let defaultLocal = "en-GB"
-        guard let countryCode else { return defaultLocal }
-        let bestMatch = Bundle.main.localizations.first { identifier in
-            let locale = Locale(identifier: identifier)
-            let isLanguageMatch = locale.language.languageCode?.identifier.lowercased() == countryCode.lowercased()
-            let isRegionMatch = locale.region?.identifier.uppercased() == countryCode.uppercased()
-
-            return isLanguageMatch || isRegionMatch
-        }
-        return bestMatch ?? defaultLocal
     }
 }
 

@@ -127,7 +127,7 @@ public struct SecondarySmallButtonStyle: ButtonStyle {
             .frame(minHeight: 36, alignment: .center)
             .background(backgroundColor)
             .foregroundColor(foregroundColor)
-            .border(foregroundColor, width: 1.0, cornerRadius: 24)
+            .border(foregroundColor, width: 1.0, cornerRadius: 128)
     }
 }
 

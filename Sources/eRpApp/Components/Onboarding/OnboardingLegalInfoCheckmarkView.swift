@@ -34,7 +34,7 @@ struct OnboardingLegalInfoCheckmarkView: View {
     var body: some View {
         Image(systemName: isAccepted ? SFSymbolName.checkmarkCircleFill : SFSymbolName.circle)
             .resizable()
-            .aspectRatio(contentMode: .fit)
+            .scaledToFit()
             .frame(height: iconSize > maxIconSize ? maxIconSize : iconSize)
             .font(Font.title3.weight(.bold))
             .foregroundColor(isAccepted ? Colors.primary700 : Colors.systemLabelTertiary)

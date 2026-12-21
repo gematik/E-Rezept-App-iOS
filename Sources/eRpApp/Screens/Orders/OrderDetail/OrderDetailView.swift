@@ -112,7 +112,11 @@ struct OrderDetailView: View {
                     state: \.destination?.pickupCode,
                     action: \.destination.pickupCode
                 )) { store in
-                    PickupCodeView(store: store)
+                    NavigationStack {
+                        PickupCodeView(store: store)
+                    }
+                    .tint(Colors.primary700)
+                    .navigationViewStyle(StackNavigationViewStyle())
                 }
                 .hidden()
                 .accessibility(hidden: true)
@@ -138,7 +142,11 @@ struct OrderDetailView: View {
                 .frame(width: 0, height: 0, alignment: .center)
                 .smallSheet($store.scope(state: \.destination?.euRevoke,
                                          action: \.destination.euRevoke)) { _ in
-                    EuRevokeView(store: store)
+                    EuRevokeView(
+                        isDeleted: store.isDeleted,
+                        onClose: { store.send(.resetNavigation) },
+                        onRevoke: { store.send(.euRevokePermission) }
+                    )
                 }
                 .accessibility(hidden: true)
 

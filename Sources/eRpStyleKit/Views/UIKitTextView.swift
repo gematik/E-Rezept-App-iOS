@@ -65,6 +65,7 @@ public struct UIKitTextView: UIViewRepresentable {
         textView.textContainerInset = .zero
         textView.textContainer.lineFragmentPadding = 0
         textView.anchorPoint = .zero
+        textView.backgroundColor = .clear
         return textView
     }
 

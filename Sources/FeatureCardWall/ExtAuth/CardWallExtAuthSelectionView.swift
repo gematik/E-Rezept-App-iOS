@@ -75,7 +75,7 @@ struct CardWallExtAuthSelectionView: View {
                                             AsyncCachedImage(url: imageUrl) { image in
                                                 image
                                                     .resizable()
-                                                    .aspectRatio(contentMode: .fit)
+                                                    .scaledToFit()
                                             } placeholder: {
                                                 Image(
                                                     asset: Asset.CardWall.insuranceLogoPlaceholder

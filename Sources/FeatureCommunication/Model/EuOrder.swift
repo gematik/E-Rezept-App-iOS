@@ -22,9 +22,59 @@
 
 import Dependencies
 import eRpKit
+import eRpResources
 import Foundation
 import IdentifiedCollections
 import Pharmacy
+
+extension EuCommunication {
+    var tileState: EuAccessCodeTile.Payload.State {
+        @Dependency(\.date) var date
+        if euAccessCode?.accessCode != nil,
+           let validUntil = euAccessCode?.validUntil, date.now < validUntil {
+            return .active
+        }
+        return .none
+    }
+}
+
+extension TimelineEntry.EUEntry {
+    static func from(euCommunication: EuCommunication, chips: [String]) -> Self {
+        let timestamp = euCommunication.timestamp ?? Date()
+        let (title, body) = EuOrder.euCommunicationMessage(communication: euCommunication)
+
+        switch euCommunication.eventType {
+        case .createdAccessCode:
+            return TimelineEntry.EUEntry.createdAccessCode(
+                .init(timestamp: timestamp, titleText: title, bodyText: body, state: euCommunication.tileState)
+            )
+        case .refreshedAccessCode:
+            return TimelineEntry.EUEntry.refreshedAccessCode(
+                .init(timestamp: timestamp, titleText: title, bodyText: body, state: euCommunication.tileState)
+            )
+        case .deletedAccessCode:
+            return TimelineEntry.EUEntry.deletedAccessCode(
+                .init(timestamp: timestamp, titleText: title, bodyText: body, state: euCommunication.tileState)
+            )
+        case .addedTask:
+            return .addedTask(
+                .init(timestamp: timestamp, titleText: title, bodyText: body, chips: chips)
+            )
+        case .removedTask:
+            return .removedTask(
+                .init(timestamp: timestamp, titleText: title, bodyText: body)
+            )
+        case .redeemedTask:
+            return .redeemedTask(
+                .init(timestamp: timestamp, titleText: title, bodyText: body)
+            )
+        case .unknown:
+            return .unknown(
+                .init(timestamp: timestamp, titleText: title, bodyText: body, state: euCommunication.tileState)
+            )
+        }
+    }
+}
 
 public struct EuOrder: Identifiable, Equatable {
     static let unknownOrderId = "unknown"
@@ -36,7 +86,7 @@ public struct EuOrder: Identifiable, Equatable {
     }
 
     let countryCode: String
-    let communications: IdentifiedArrayOf<EuCommunication>
+    var communications: IdentifiedArrayOf<EuCommunication>
     let erxTasks: [ErxTask] // Task events are missing, related tasks + task events
     let lastUpdated: String
     let tasksCount: Int
@@ -69,9 +119,15 @@ public struct EuOrder: Identifiable, Equatable {
             timelineEntries.append(contentsOf: displayedCommunications.map { item in
                 if item.euAccessCode == nil,
                    let chipText = erxTasks.first(where: { $0.identifier == item.taskId })?.medication?.displayName {
-                    return TimelineEntry.euEntry(item, chipTexts: [chipText])
+                    return TimelineEntry.euEntry(
+                        item,
+                        TimelineEntry.EUEntry.from(euCommunication: item, chips: [chipText])
+                    )
                 }
-                return TimelineEntry.euEntry(item, chipTexts: [])
+                return TimelineEntry.euEntry(
+                    item,
+                    TimelineEntry.EUEntry.from(euCommunication: item, chips: [])
+                )
             })
             return timelineEntries.sorted { $0.lastUpdated > $1.lastUpdated }
         }()
@@ -82,11 +138,87 @@ public struct EuOrder: Identifiable, Equatable {
     }
 
     var latestMessage: String {
-        timelineEntries.first?.text ?? ""
+        timelineEntries.first?.text3 ?? ""
     }
 
     var hasUnreadEntries: Bool {
         communications.contains { !$0.isRead }
+    }
+
+    /// `true` once the user marked this order as completed.
+    var isArchived: Bool {
+        !communications.isEmpty && communications.allSatisfy(\.isArchived)
+    }
+
+    /// Marks every communication of this order as archived or open.
+    mutating func setArchived(_ isArchived: Bool) {
+        for id in communications.ids {
+            communications[id: id]?.isArchived = isArchived
+        }
+    }
+
+    static func euCommunicationMessage(communication: EuCommunication) -> (String, AttributedString) {
+        var body = ""
+        var header = ""
+        let code = communication.euAccessCode?.countryCode ?? L10n.ordDetailMsgsTxtUnknownCountry.text
+        let local = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "de_DE")
+        let countryName = local.localizedString(forRegionCode: code) ?? L10n.ordDetailMsgsTxtUnknownCountry.text
+        switch communication.eventType {
+        case .createdAccessCode:
+            body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
+
+            if let validUntil = communication.euAccessCode?.validUntil {
+                @Dependency(\.uiDateFormatter) var uiFormatter
+                let formattedDate = uiFormatter.timeOnlyFormatter.string(from: validUntil)
+
+                @Dependency(\.date) var date
+                let valid = validUntil > date.now
+
+                let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
+                    .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
+                body.append(message)
+            }
+
+            header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
+        case .refreshedAccessCode:
+            body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
+
+            if let validUntil = communication.euAccessCode?.validUntil {
+                @Dependency(\.uiDateFormatter) var uiFormatter
+                let formattedDate = uiFormatter.timeOnlyFormatter.string(from: validUntil)
+
+                @Dependency(\.date) var date
+                let valid = validUntil > date.now
+
+                let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
+                    .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
+                body.append(message)
+            }
+
+            header = L10n.ordDetailMsgsTxtEuRefreshHeader.text
+        case let .deletedAccessCode(origin):
+            body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
+            body.append(L10n.ordDetailMsgsTxtEuDeleteBody(countryName).text)
+
+            if origin == .created {
+                header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
+            } else {
+                header = L10n.ordDetailMsgsTxtEuRefreshHeader.text
+            }
+        case .addedTask:
+            header = L10n.ordDetailMsgsTxtEuAddHeader.text
+            body = L10n.ordDetailMsgsTxtEuAddBody.text
+        case .removedTask:
+            header = L10n.ordDetailMsgsTxtEuRemoveHeader.text
+            body = L10n.ordDetailMsgsTxtEuRemoveBody.text
+        case .redeemedTask,
+             .unknown:
+            header = L10n.ordDetailMsgsTxtEuUnknownHeader.text
+            body = L10n.ordDetailMsgsTxtEuUnknownBody.text
+        }
+
+        return (header, AttributedString(body))
+//        return AttributedString("**\(header)**\n\(body)")
     }
 }
 

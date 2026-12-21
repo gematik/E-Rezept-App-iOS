@@ -25,6 +25,7 @@ import eRpStyleKit
 import SwiftUI
 
 struct SettingsContactInfoView: View {
+    @Bindable var store: StoreOf<SettingsDomain>
     @Shared(.appDefaults) var appDefaults
 
     var showDiGaBadge: Bool {
@@ -95,6 +96,20 @@ struct SettingsContactInfoView: View {
             .buttonStyle(.navigation)
 
             Button(action: {
+                store.send(.tappedReportBarrier)
+            }, label: {
+                Label(L10n.stgRbrBtnReport, systemImage: SFSymbolName.accessibility)
+            })
+            .accessibilityLabel(L10n.stgConLblMail)
+            .accessibility(identifier: A11y.settings.contact.stgConBtnAccessibilityIssues)
+            .buttonStyle(.navigation)
+            .navigationDestination(
+                item: $store.scope(state: \.destination?.reportBarrier, action: \.destination.reportBarrier)
+            ) { _ in
+                ReportBarrierView()
+            }
+
+            Button(action: {
                 let phoneNumberformatted = "tel://" + L10n.stgConHotlineContact.text
                 guard let url = URL(string: phoneNumberformatted) else { return }
                 UIApplication.shared.open(url)
@@ -119,6 +134,6 @@ struct SettingsContactInfoView: View {
 
 struct ContactInfoView_Previews: PreviewProvider {
     static var previews: some View {
-        SettingsContactInfoView()
+        SettingsContactInfoView(store: SettingsDomain.Dummies.store)
     }
 }

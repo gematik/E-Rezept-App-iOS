@@ -213,7 +213,7 @@ extension ErxTaskScannerView.ScannerOverlay {
         var body: some View {
             Image(decorative: imageAsset)
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
                 .foregroundColor(foregroundColor)
                 .frame(height: 140, alignment: .center)
                 .scaleEffect(imageScale)

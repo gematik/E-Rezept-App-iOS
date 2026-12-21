@@ -51,6 +51,28 @@ struct MedicationReminderListDomain {
     struct State: Equatable {
         var profileMedicationReminder: [ProfileMedicationReminder] = []
         @Presents var destination: Destination.State?
+        /// `true` when OS notifications are not authorized (denied / not determined). While set, every list
+        /// entry is displayed as "off" — the reminders cannot fire, regardless of their persisted `isActive`.
+        var notificationsDisabled = false
+
+        /// Display-only projection of `profileMedicationReminder`: identical, except every schedule's
+        /// `isActive` is forced off while notifications are unavailable (`notificationsDisabled`) — the
+        /// reminders cannot fire, so they must read as "off". The persisted `profileMedicationReminder` is
+        /// left untouched (it is the source of truth for selection/deletion); `selectMedicationReminder`
+        /// resolves the real schedule by id so navigation/save never see the forced-off copy.
+        var profileMedicationRemindersToDisplay: [ProfileMedicationReminder] {
+            guard notificationsDisabled else { return profileMedicationReminder }
+            return profileMedicationReminder.map { entry in
+                ProfileMedicationReminder(
+                    profile: entry.profile,
+                    medicationProfileReminderList: entry.medicationProfileReminderList.map { schedule in
+                        var displayed = schedule
+                        displayed.isActive = false
+                        return displayed
+                    }
+                )
+            }
+        }
     }
 
     struct ProfileMedicationReminder: Identifiable, Equatable {
@@ -69,6 +91,10 @@ struct MedicationReminderListDomain {
         case loadProfileMedicationReminder([UserProfile])
         case profileMedicationReminderReceived([MedicationSchedule], UserProfile)
         case profileMedicationReminderFailed(Error)
+        /// All profiles' reminders have been loaded — evaluate the notification-authorization state.
+        case finishedLoadingReminders
+        /// Result of the authorization check: whether notifications are disabled (denied / not determined).
+        case notificationsDisabledChanged(Bool)
 
         case deleteFromProfileMedicationReminderList(UUID, IndexSet)
 
@@ -84,6 +110,7 @@ struct MedicationReminderListDomain {
     @Dependency(\.schedulers) var schedulers: Schedulers
     @Dependency(\.medicationScheduleRepository) var medicationScheduleRepository: MedicationScheduleRepository
     @Dependency(\.userProfileService) var userProfileService: UserProfileService
+    @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private func core(state: inout State, action: Action) -> Effect<Action> {
@@ -130,6 +157,7 @@ struct MedicationReminderListDomain {
                         }
                         await send(.profileMedicationReminderReceived(schedule, userProfile))
                     }
+                    await send(.finishedLoadingReminders)
                 } catch {
                     await send(.profileMedicationReminderFailed(.generic(error.localizedDescription)))
                 }
@@ -137,6 +165,18 @@ struct MedicationReminderListDomain {
         case let .profileMedicationReminderReceived(reminder, profile):
             state.profileMedicationReminder
                 .append(ProfileMedicationReminder(profile: profile, medicationProfileReminderList: reminder))
+            return .none
+        case .finishedLoadingReminders:
+            // Reflect the OS notification-authorization state on the list: when notifications are not
+            // authorized (denied / not determined) every entry is shown as "off" (see `notificationsDisabled`),
+            // because the reminders cannot fire regardless of their persisted `isActive`.
+            return .run { send in
+                let status = await userNotificationAuthorization.status()
+                let disabled = status == .denied || status == .notDetermined
+                await send(.notificationsDisabledChanged(disabled))
+            }
+        case let .notificationsDisabledChanged(disabled):
+            state.notificationsDisabled = disabled
             return .none
         case let .profileMedicationReminderFailed(error):
             state.destination = .alert(ErpAlertState(
@@ -170,7 +210,12 @@ struct MedicationReminderListDomain {
                 try await medicationScheduleRepository.delete(schedulesToDelete)
             }
         case let .selectMedicationReminder(reminder):
-            state.destination = .medicationReminder(.init(medicationSchedule: reminder))
+            // `reminder` may be a display copy (with `isActive` forced off, see `profileMedicationRemindersToDisplay`).
+            // Open the setup with the persisted schedule so its real `isActive` is preserved.
+            let persisted = state.profileMedicationReminder
+                .flatMap(\.medicationProfileReminderList)
+                .first { $0.id == reminder.id } ?? reminder
+            state.destination = .medicationReminder(.init(medicationSchedule: persisted))
             return .none
         case let .destination(.presented(.medicationReminder(.delegate(action)))):
             switch action {

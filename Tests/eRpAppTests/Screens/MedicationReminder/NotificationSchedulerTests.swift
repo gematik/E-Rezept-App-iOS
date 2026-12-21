@@ -20,6 +20,7 @@
 // For additional notes and disclaimer from gematik and in case of changes by gematik find details in the "Readme" file.
 //
 
+import ComposableArchitecture
 import Dependencies
 @testable import eRpFeatures
 import eRpKit
@@ -29,6 +30,40 @@ import XCTest
 
 final class NotificationSchedulerTests: XCTestCase {
     static let calendar = Calendar.current
+
+    // MARK: - Authorization seam mapping (UserNotificationAuthorization)
+
+    func testIsAuthorized_trueWhenStatusAuthorized() async {
+        let authorized = await withDependencies {
+            $0.userNotificationAuthorization.status = { .authorized }
+        } operation: {
+            await NotificationScheduler.liveValue.isAuthorized()
+        }
+        expect(authorized) == true
+    }
+
+    func testIsAuthorized_falseWhenStatusDenied() async {
+        let authorized = await withDependencies {
+            $0.userNotificationAuthorization.status = { .denied }
+        } operation: {
+            await NotificationScheduler.liveValue.isAuthorized()
+        }
+        expect(authorized) == false
+    }
+
+    func testRequestAuthorization_delegatesToAuthorizationClient() async throws {
+        let capturedOptions = LockIsolated<UNAuthorizationOptions>([])
+        let granted = try await withDependencies {
+            $0.userNotificationAuthorization.request = { options in
+                capturedOptions.setValue(options)
+                return true
+            }
+        } operation: {
+            try await NotificationScheduler.liveValue.requestAuthorization([.alert, .sound, .badge])
+        }
+        expect(granted) == true
+        expect(capturedOptions.value) == UNAuthorizationOptions([.alert, .sound, .badge])
+    }
 
     func testNotificationsFromSchedulesAllWeekdays() {
         // given

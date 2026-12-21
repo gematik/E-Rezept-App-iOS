@@ -31,13 +31,13 @@ struct MedicationReminderListView: View {
 
     var body: some View {
         VStack {
-            if store.profileMedicationReminder.isEmpty ||
-                store.profileMedicationReminder.allSatisfy(\.medicationProfileReminderList.isEmpty) {
+            if store.profileMedicationRemindersToDisplay.isEmpty ||
+                store.profileMedicationRemindersToDisplay.allSatisfy(\.medicationProfileReminderList.isEmpty) {
                 NoRemindersView()
                     .padding(.horizontal)
             } else {
                 List {
-                    ForEach(store.profileMedicationReminder) { profileMedicationReminder in
+                    ForEach(store.profileMedicationRemindersToDisplay) { profileMedicationReminder in
                         if !profileMedicationReminder.medicationProfileReminderList.isEmpty {
                             Section {
                                 ForEach(
@@ -47,6 +47,8 @@ struct MedicationReminderListView: View {
                                         store
                                             .send(.selectMedicationReminder(medicationProfileReminderListEntry))
                                     } label: {
+                                        // `medicationProfileReminderListEntry` is a display copy: its `isActive`
+                                        // is already forced off when notifications are unavailable.
                                         LabeledContent {
                                             Text(medicationProfileReminderListEntry.isActive ?
                                                 L10n.medReminderTxtListPlanActive.text :
@@ -57,8 +59,7 @@ struct MedicationReminderListView: View {
                                         .labeledContentStyle(.horizontal)
                                         .accessibilityElement(children: .combine)
                                         .accessibilityLabel(medicationProfileReminderListEntry.title)
-                                        .accessibilityValue(medicationProfileReminderListEntry
-                                            .isActive ?
+                                        .accessibilityValue(medicationProfileReminderListEntry.isActive ?
                                             L10n.medReminderTxtListPlanActive.text :
                                             L10n.medReminderTxtListPlanInactive.text)
                                         .contentShape(Rectangle())

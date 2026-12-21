@@ -408,6 +408,50 @@ extension CodeDomain.Destination.Action {
         }
     }
 }
+extension CommunicationModuleDomain.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .list(action):
+                action.analytics(tracker: tracker)
+            case let .destination(.presented(action)):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension CommunicationModuleDomain.Destination.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .cardWall(action):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension CommunicationModuleDomain.Path.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .threadDetail(action):
+                action.analytics(tracker: tracker)
+            case let .internalMessageDetail(action):
+                action.analytics(tracker: tracker)
+            case let .prescriptionDetail(action):
+                action.analytics(tracker: tracker)
+            case let .chargeItemDetail(action):
+                action.analytics(tracker: tracker)
+            case let .pharmacyDetail(action):
+                action.analytics(tracker: tracker)
+            case let .pickupCode(action):
+                action.analytics(tracker: tracker)
+            case let .euAccessCode(action):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
 extension ConsentDomain.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
@@ -437,6 +481,24 @@ extension CountrySelectionDomain.Action {
     }
 }
 extension CountrySelectionDomain.Destination.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case _: break
+        }
+    }
+}
+extension CourierMapDomain.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .destination(.presented(action)):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension CourierMapDomain.Destination.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
         switch self {
@@ -604,7 +666,7 @@ extension EditProfileDomain.Destination.Action {
         switch self {
             case let .auditEvents(action):
                 action.analytics(tracker: tracker)
-            case let .notificationChannels(action):
+            case let .pushNotificationChannels(action):
                 action.analytics(tracker: tracker)
             case let .registeredDevices(action):
                 action.analytics(tracker: tracker)
@@ -888,6 +950,24 @@ extension InstructionsDomain.Action {
         }
     }
 }
+extension InternalMessageThreadDomain.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .destination(.presented(action)):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension InternalMessageThreadDomain.Destination.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case _: break
+        }
+    }
+}
 extension MainDomain.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
@@ -1074,6 +1154,18 @@ extension MessageThreadDomain.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
         switch self {
+            case let .destination(.presented(action)):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension MessageThreadDomain.Destination.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .courierMap(action):
+                action.analytics(tracker: tracker)
             case _: break
         }
     }
@@ -1089,16 +1181,6 @@ extension MessageThreadListDomain.Action {
     }
 }
 extension MessageThreadListDomain.Destination.Action {
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
-    func analytics(tracker: Tracker) {
-        switch self {
-            case let .orderDetail(action):
-                action.analytics(tracker: tracker)
-            case _: break
-        }
-    }
-}
-extension NotificationChannelsDomain.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
         switch self {
@@ -1552,6 +1634,28 @@ extension ProfilesDomain.Action {
         }
     }
 }
+extension PushNotificationChannelsDomain.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .destination(.presented(action)):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension PushNotificationChannelsDomain.Destination.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
+            case let .registeredPushers(action):
+                action.analytics(tracker: tracker)
+            case let .cardWall(action):
+                action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
 extension ReadCardHelpDomain.Action {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     func analytics(tracker: Tracker) {
@@ -1628,6 +1732,14 @@ extension RegisteredDevicesDomain.Destination.Action {
         switch self {
             case let .cardWallCAN(action):
                 action.analytics(tracker: tracker)
+            case _: break
+        }
+    }
+}
+extension RegisteredPushersDomain.Action {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    func analytics(tracker: Tracker) {
+        switch self {
             case _: break
         }
     }
@@ -1709,6 +1821,8 @@ extension SettingsDomain.Destination.Action {
             case let .openSourceLicence(action):
                 action.analytics(tracker: tracker)
             case let .termsOfUse(action):
+                action.analytics(tracker: tracker)
+            case let .reportBarrier(action):
                 action.analytics(tracker: tracker)
             case let .egk(action):
                 action.analytics(tracker: tracker)

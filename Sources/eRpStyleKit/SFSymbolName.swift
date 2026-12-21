@@ -41,6 +41,7 @@ public enum SFSymbolName {
     public static let ellipsis = "ellipsis"
     public static let plus = "plus"
     public static let barCode = "barcode.viewfinder"
+    public static let figureWalk = "figure.walk"
     public static let list = "list.dash"
     public static let message = "message"
     public static let textBubble = "text.bubble"
@@ -83,6 +84,7 @@ public enum SFSymbolName {
     public static let settings = "gearshape"
     public static let sliderHorizontal3 = "slider.horizontal.3"
     public static let refresh = "arrow.clockwise"
+    public static let sendMessage = "paperplane.circle.fill"
     public static let exclamationMark = "exclamationmark.triangle"
     public static let wandAndRays = "wand.and.rays"
     public static let wandAndStars = "wand.and.stars"
@@ -135,6 +137,7 @@ public enum SFSymbolName {
     public static let checkmarkCircleFill = "checkmark.circle.fill"
     public static let xmarkCircleFill = "xmark.circle.fill"
     public static let plusCircleFill = "plus.circle.fill"
+    public static let handTap = "hand.tap"
 
     public static let faceId = "faceid"
     public static let touchId = "touchid"
@@ -196,6 +199,7 @@ public enum SFSymbolName {
     public static let noSign = "nosign"
     public static let scope = "scope"
     public static let globeEU = "globe.europe.africa"
+    public static let link = "link"
 }
 
 public enum UnicodeCharacter {

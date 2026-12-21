@@ -23,6 +23,11 @@
 
 import PackageDescription
 
+let settings: [SwiftSetting] = [
+    .enableUpcomingFeature("InferSendableFromCaptures"),
+    .enableUpcomingFeature("StrictConcurrency"),
+]
+
 let package = Package(
     name: "eRpKit",
     defaultLocalization: "de",
@@ -58,29 +63,31 @@ let package = Package(
         .library(name: "Profiles", targets: ["Profiles"]),
         .library(name: "Settings", targets: ["Settings"]),
         .library(name: "ConsentService", targets: ["ConsentService"]),
-        .library(name: "PushNotificationCrypto", targets: ["PushNotificationCrypto"])
+        .library(name: "PushNotificationCrypto", targets: ["PushNotificationCrypto"]),
+        .library(name: "PushNotificationContent", targets: ["PushNotificationContent"])
     ],
     dependencies: [
         .package(url: "https://github.com/AliSoftware/OHHTTPStubs", from: "9.1.0"),
         .package(url: "https://github.com/andyjohns/zxcvbn-ios", revision: "bf6083dc17df950c8bdfcf2063859ee1270015fd"),
         .package(url: "https://github.com/apple/FHIRModels", from: "0.9.3"),
+        .package(url: "https://github.com/devicekit/DeviceKit", from: "5.8.0"),
         .package(url: "https://github.com/pointfreeco/combine-schedulers", from: "1.2.0"),
         .package(url: "https://github.com/rcasula/composable-core-location", revision: "0f3651bdaf95fcc44acef7de7d9aab0395cc2678"),
-        .package(url: "https://github.com/pointfreeco/swift-case-paths", from: "1.8.0"),
-        .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.26.0"),
+        .package(url: "https://github.com/pointfreeco/swift-case-paths", from: "1.9.1"),
+        .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.26.1"),
         .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.0"),
-        .package(url: "https://github.com/pointfreeco/swift-concurrency-extras", from: "1.4.0"),
-        .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.6.1"),
-        .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.14.1"),
+        .package(url: "https://github.com/pointfreeco/swift-concurrency-extras", from: "1.4.1"),
+        .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.7.0"),
+        .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.15.0"),
         .package(url: "https://github.com/pointfreeco/swift-identified-collections", from: "1.1.1"),
         .package(url: "https://github.com/pointfreeco/swift-sharing", from: "2.9.1"),
-        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.2"),
-        .package(url: "https://github.com/pointfreeco/xctest-dynamic-overlay", from: "1.10.1"),
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.4"),
+        .package(url: "https://github.com/pointfreeco/xctest-dynamic-overlay", from: "1.11.0"),
         .package(url: "https://github.com/Quick/Nimble", from: "14.0.0"),
         .package(url: "https://github.com/siteline/swiftui-introspect", from: "26.0.1"),
-        .package(url: "https://github.com/zxing-cpp/zxing-cpp", from: "3.1.0"),
+        .package(url: "https://github.com/zxing-cpp/zxing-cpp", from: "3.1.1"),
         .package(url: "https://github.com/gematik/ASN1Kit", from: "1.3.1"),
-        .package(url: "https://github.com/gematik/OpenSSL-Swift", from: "4.6.1"),
+        .package(url: "https://github.com/gematik/OpenSSL-Swift", from: "4.6.2"),
         .package(url: "https://github.com/gematik/swift-gemPDFKit", from: "0.2.2"),
         .package(url: "https://github.com/gematik/ref-OpenHealthCardKit", from: "5.11.2"),
         .package(url: "https://github.com/apple/swift-asn1.git", .upToNextMajor(from: "1.7.1")),
@@ -135,6 +142,7 @@ let package = Package(
                 .product(name: "ZXingCpp", package: "zxing-cpp"),
                 .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
                 .product(name: "Sharing", package: "swift-sharing"),
+                .product(name: "DeviceKit", package: "DeviceKit"),
             ],
             path: "Sources/eRpApp",
             resources: [
@@ -171,15 +179,14 @@ let package = Package(
             resources: [
                 .process("Resources")
             ],
-            swiftSettings: [
-                .enableUpcomingFeature("InferSendableFromCaptures"),
-            ]
+            swiftSettings: settings
         ),
         .target(
             name: "FeatureCommunication",
             dependencies: [
                 "eRpStyleKit",
                 "eRpKit",
+                "Pharmacy",
                 "Profiles",
                 "Settings",
                 "FeatureHelpers",
@@ -187,13 +194,16 @@ let package = Package(
                 .product(name: "CodedError", package: "CodedError"),
                 .product(name: "CasePaths", package: "swift-case-paths"),
                 .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
+                .product(name: "ComposableCoreLocation", package: "composable-core-location"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
+                .product(name: "CasePaths", package: "swift-case-paths"),
             ],
             path: "Sources/FeatureCommunication",
             resources: [
                 .process("Resources")
-            ]
+            ],
+            swiftSettings: settings
         ),
         .target(
             name: "FeatureEURedeem",
@@ -519,6 +529,20 @@ let package = Package(
             name: "PushNotificationCryptoTests",
             dependencies: [
                 "PushNotificationCrypto",
+                .product(name: "Dependencies", package: "swift-dependencies"),
+            ]
+        ),
+        .target(
+            name: "PushNotificationContent",
+            dependencies: [
+                "PushNotificationCrypto",
+                "eRpResources",
+            ]
+        ),
+        .testTarget(
+            name: "PushNotificationContentTests",
+            dependencies: [
+                "PushNotificationContent",
                 .product(name: "Dependencies", package: "swift-dependencies"),
             ]
         ),

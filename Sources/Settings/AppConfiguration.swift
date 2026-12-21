@@ -48,9 +48,6 @@ extension AppConfiguration.Environment {
         "https://organspende-register.de/erklaerendenportal/epa"
     /// Organ donation fallback URL if the register is not configured for the selected environment
     public static let ORGAN_DONATION_REGISTER_PU_FALLBACK_URL_TEMP: String = "https://www.organspende-info.de/"
-    // TODO: replace with the real hersteller-hinterlegte push gateway host per environment // swiftlint:disable:this todo line_length
-    /// Temporary placeholder push gateway host until the real per-environment value is configured.
-    public static let PUSH_GATEWAY_URL_TEMP: String = "https://push-gateway.example.gematik.solutions"
     // swiftlint:enable identifier_name
 }
 
@@ -88,7 +85,16 @@ public struct AppConfiguration: Equatable, Sendable {
         self.eRezept = eRezept.url
         eRezeptAdditionalHeader = sharedHeader.merging(eRezept.header) { _, new in new }
         self.organDonationUrl = organDonationUrl
+        #if DEBUG || targetEnvironment(simulator)
+        // Local Debug builds always have a sandbox (`aps-environment: development`) APNs
+        // entitlement (debug.xcconfig), which only the DEV push gateway is paired with.
+        // Simulators only ever get sandbox APNs tokens, regardless of build configuration.
+        // Both hold regardless of which backend environment (TU/RU/RU_DEV/PU) is selected
+        // at runtime, so override unconditionally rather than per-environment.
+        self.pushGateway = PUSH_GATEWAY_DEV_URL
+        #else
         self.pushGateway = pushGateway
+        #endif
     }
 
     public let name: String
@@ -307,13 +313,23 @@ let ORGAN_DONATION_REGISTER_PU_URL = URL(string: AppConfiguration.Environment.OR
 
 // MARK: - ## Push Gateway
 
-#if TEST_ENVIRONMENT || DEFAULT_ENVIRONMENT_TU || DEFAULT_ENVIRONMENT_RU || DEFAULT_ENVIRONMENT_RU_DEV
+// swiftformat:disable:all
+// swiftlint:disable:next line_length
+#if TEST_ENVIRONMENT || DEFAULT_ENVIRONMENT_TU || DEFAULT_ENVIRONMENT_RU || DEFAULT_ENVIRONMENT_RU_DEV || DEBUG || targetEnvironment(simulator)
+// swiftformat:enable:all
 
-let PUSH_GATEWAY_RU_URL = URL(string: AppConfiguration.Environment.PUSH_GATEWAY_RU_URL)
+/// Simulator builds fall back to the DEV gateway in any configuration, see `init`.
+let PUSH_GATEWAY_DEV_URL = URL(string: AppConfiguration.Environment.PUSH_GATEWAY_DEV_URL)
 
 #endif
 
-let PUSH_GATEWAY_PU_URL = URL(string: AppConfiguration.Environment.PUSH_GATEWAY_URL_TEMP)
+#if TEST_ENVIRONMENT || DEFAULT_ENVIRONMENT_TU || DEFAULT_ENVIRONMENT_RU || DEFAULT_ENVIRONMENT_RU_DEV
+
+let PUSH_GATEWAY_QS_URL = URL(string: AppConfiguration.Environment.PUSH_GATEWAY_QS_URL)
+
+#endif
+
+let PUSH_GATEWAY_PROD_URL = URL(string: AppConfiguration.Environment.PUSH_GATEWAY_PROD_URL)
 
 // swiftlint:enable identifier_name
 
@@ -330,7 +346,7 @@ let environmentTU: AppConfiguration? = AppConfiguration(
     eRezept: EREZEPT_API_TU,
     organDonationUrl: ORGAN_DONATION_REGISTER_RU_URL,
     clientId: AppConfiguration.Environment.ERP_CLIENT_ID_TU,
-    pushGateway: PUSH_GATEWAY_RU_URL
+    pushGateway: PUSH_GATEWAY_QS_URL
 )
 
 #endif
@@ -346,7 +362,7 @@ let environmentRU: AppConfiguration? = AppConfiguration(
     eRezept: EREZEPT_API_RU,
     organDonationUrl: ORGAN_DONATION_REGISTER_RU_URL,
     clientId: AppConfiguration.Environment.ERP_CLIENT_ID_RU,
-    pushGateway: PUSH_GATEWAY_RU_URL
+    pushGateway: PUSH_GATEWAY_QS_URL
 )
 
 #endif
@@ -354,7 +370,7 @@ let environmentRU: AppConfiguration? = AppConfiguration(
 #if TEST_ENVIRONMENT || DEFAULT_ENVIRONMENT_RU_DEV
 
 let environmentRUDEV: AppConfiguration? = AppConfiguration(
-    name: "RU DEV",
+    name: "RU_DEV",
     trustAnchor: TRUSTANCHOR_GemRootCa3TestOnly,
     idp: IDP_RISE_RU,
     idpDefaultScopes: ["e-rezept-dev", "openid"],
@@ -363,7 +379,7 @@ let environmentRUDEV: AppConfiguration? = AppConfiguration(
     eRezept: EREZEPT_API_RU,
     organDonationUrl: ORGAN_DONATION_REGISTER_RU_URL,
     clientId: AppConfiguration.Environment.ERP_CLIENT_ID_RU_DEV,
-    pushGateway: PUSH_GATEWAY_RU_URL
+    pushGateway: PUSH_GATEWAY_QS_URL
 )
 
 #endif
@@ -379,7 +395,7 @@ let environmentPU: AppConfiguration = {
         organDonationUrl: ORGAN_DONATION_REGISTER_PU_URL,
         // [REQ:gemSpec_IDP_Frontend:A_20603] Actual ID
         clientId: AppConfiguration.Environment.ERP_CLIENT_ID_PU,
-        pushGateway: PUSH_GATEWAY_PU_URL
+        pushGateway: PUSH_GATEWAY_PROD_URL
     ) else {
         fatalError(
             // swiftlint:disable:next line_length

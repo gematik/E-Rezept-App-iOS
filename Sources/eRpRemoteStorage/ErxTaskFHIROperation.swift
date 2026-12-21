@@ -45,6 +45,9 @@ public enum ErxTaskFHIROperation<Value, Handler: FHIRResponseHandler> where Hand
     case auditEvents(referenceDate: String?, language: String?, handler: Handler)
     /// Request to redeem a `ErxTaskOrder` in a pharmacy
     case redeem(order: ErxTaskOrder, handler: Handler)
+    /// Request to send a plain free-text `Communication` about an already existing order, without
+    /// placing a new redeem request
+    case sendCommunication(order: ErxTaskOrder, handler: Handler)
     /// Load communication resource from server
     case allCommunications(referenceDate: String?, handler: Handler)
     /// Request all medication dispenses from a specific prescription
@@ -85,6 +88,7 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
              let .auditEventBy(_, handler),
              let .auditEvents(_, _, handler),
              let .redeem(order: _, handler),
+             let .sendCommunication(order: _, handler),
              let .allCommunications(_, handler),
              let .medicationDispenses(_, handler),
              let .allMedicationDispenses(_, handler: handler),
@@ -136,6 +140,7 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
             components?.queryItems = queryItems
             return components?.string
         case .redeem: return "Communication"
+        case .sendCommunication: return "Communication"
         case let .allCommunications(referenceDate, handler: _):
             var components = URLComponents(string: "Communication")
             if let referenceDate,
@@ -214,7 +219,8 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
         case let .auditEvents(_, language, _),
              let .auditEventsNextPage(url: _, _, language):
             headers["Accept-Language"] = language
-        case let .redeem(order, _):
+        case let .redeem(order, _),
+             let .sendCommunication(order, _):
             headers["Content-Type"] = acceptFormat.httpHeaderValue
             headers["X-AccessCode"] = order.accessCode
             if let dataLength = httpBody?.count, dataLength > 0 {
@@ -253,6 +259,7 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
         switch self {
         case .deleteTask,
              .redeem,
+             .sendCommunication,
              .grant,
              .grantEuAccessPermission:
             return .post
@@ -303,7 +310,8 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
             return nil
         case let .markTaskForEURedeem(_, mark: patientAuthorization, _):
             return try? ErxTask.fhirParameterEURedeem(byPatientAuthorization: patientAuthorization)
-        case let .redeem(order: order, _):
+        case let .redeem(order: order, _),
+             let .sendCommunication(order: order, _):
             return try? order.asCommunicationResource()
         case let .grant(consent: consent, _):
             return try? consent.asConsentResource()
@@ -323,6 +331,7 @@ extension ErxTaskFHIROperation: FHIRClientOperation {
              let .auditEventBy(_, handler),
              let .auditEvents(_, _, handler),
              let .redeem(_, handler),
+             let .sendCommunication(_, handler),
              let .allCommunications(_, handler),
              let .medicationDispenses(_, handler),
              let .allMedicationDispenses(_, handler: handler),

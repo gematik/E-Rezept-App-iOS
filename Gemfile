@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-ruby "4.0.3"
+ruby "4.0.6"
 
 gem "fastlane", "~>2.220"
 gem "nokogiri", ">= 1.16.5"

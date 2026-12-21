@@ -70,6 +70,7 @@ extension InternalCommunicationClient {
                 let internalCommunications = try await internalCommunicationsRepository.load()
 
                 let readMessages = try await userDataStore.readInternalCommunications.async()
+                let archivedMessages = try await userDataStore.archivedInternalCommunications.async()
                 let onboardingDate = try await userDataStore.onboardingDate.async()
                 #if DEBUG
                 guard let onboardingTimestamp = onboardingDate else {
@@ -103,8 +104,9 @@ extension InternalCommunicationClient {
                     messages.append(welcomeMessage)
                 }
                 let emptyArray: [InternalCommunication] = []
+                let isArchived = !messages.isEmpty && messages.allSatisfy { archivedMessages.contains($0.id) }
                 return IdentifiedArray(uniqueElements: messages
-                    .isEmpty ? emptyArray : [InternalCommunication(messages: messages)])
+                    .isEmpty ? emptyArray : [InternalCommunication(messages: messages, isArchived: isArchived)])
             },
             loadUnreadInternalCommunicationsCount: {
                 AsyncThrowingStream { continuation in

@@ -20,6 +20,9 @@
 // For additional notes and disclaimer from gematik and in case of changes by gematik find details in the "Readme" file.
 //
 
+// swiftlint:disable file_length type_body_length
+
+import CasePaths
 import Dependencies
 import eRpKit
 import eRpResources
@@ -27,394 +30,551 @@ import FeatureHelpers
 import Foundation
 import IdentifiedCollections
 import Pharmacy
+import SwiftUI
 import UIKit
 
-// swiftlint:disable:next type_body_length
+@CasePathable
 enum TimelineEntry: Equatable, Identifiable {
-    case dispReq(ErxTask.Communication.Unique, pharmacy: PharmacyLocation?, chipTexts: [String])
-    case reply(ErxTask.Communication.Unique, chipTexts: [String])
-    case chargeItem(ErxChargeItem)
-    case diga(ErxTask.Communication.Unique, chipTexts: [String])
-    case euEntry(EuCommunication, chipTexts: [String])
-    case internalCommunication(InternalCommunication.Message)
+    case dispReq(ErxTask.Communication.Unique, DispenseRequestTile.Payload)
+    /// A free-text message the user sent to the pharmacy. Shares the `.dispReq` FHIR profile with
+    /// real dispense requests (see gemSpec_FD_eRp 6.5.2.1), but carries a v3 payload with
+    /// `communicationType == .text` — `entries(from:pharmacy:tasks:)` uses that to tell the two
+    /// apart instead of always rendering a `DispenseRequestTile`.
+    case sentMessage(ErxTask.Communication.Unique, SentMessageBubbleView.Payload)
+    case chargeItem(ErxChargeItem, InvoiceTile.Payload)
+    case euEntry(EuCommunication, EUEntry)
+
+    enum EUEntry: PayloadProtocol, Equatable {
+        var timestamp: Date {
+            payloadProtocol.timestamp
+        }
+
+        var title: String? {
+            payloadProtocol.title
+        }
+
+        var text: AttributedString? {
+            payloadProtocol.text
+        }
+
+        var chips: [String] {
+            payloadProtocol.chips
+        }
+
+        var icon: TileIcon {
+            payloadProtocol.icon
+        }
+
+        var iconColor: Color {
+            payloadProtocol.iconColor
+        }
+
+        var iconBackgroundColor: Color {
+            payloadProtocol.iconBackgroundColor
+        }
+
+        var payloadProtocol: PayloadProtocol {
+            switch self {
+            case let .createdAccessCode(payload as PayloadProtocol),
+                 let .refreshedAccessCode(payload as PayloadProtocol),
+                 let .deletedAccessCode(payload as PayloadProtocol),
+                 let .addedTask(payload as PayloadProtocol),
+                 let .removedTask(payload as PayloadProtocol),
+                 let .redeemedTask(payload as PayloadProtocol),
+                 let .unknown(payload as PayloadProtocol):
+                return payload
+            }
+        }
+
+        case createdAccessCode(EuAccessCodeTile.Payload)
+        case refreshedAccessCode(EuAccessCodeTile.Payload)
+        case deletedAccessCode(EuAccessCodeTile.Payload)
+        case addedTask(EuTaskAddTile.Payload)
+        case removedTask(EuTaskRemoveTile.Payload)
+        case redeemedTask(EuTaskRedeemedTile.Payload)
+        case unknown(EuAccessCodeTile.Payload)
+    }
+
+    case reply2(ReplyEntry)
+
+    enum ReplyEntry: Equatable, Identifiable {
+        case text(ErxTask.Communication.Unique, ReplyBubbleView.Payload)
+        case link(ErxTask.Communication.Unique, LinkTile.Payload)
+        case reservationStatus(ErxTask.Communication.Unique, ReservationStatusTile.Payload)
+        case pickupCodeHR(ErxTask.Communication.Unique, PickupTile.Payload)
+        case pickupCodeDMC(ErxTask.Communication.Unique, PickupTile.Payload)
+        case deliveryStatus(ErxTask.Communication.Unique, DeliveryStatusTile.Payload)
+        case paymentInfo(ErxTask.Communication.Unique, PaymentTile.Payload)
+
+        /// Suffixed with a case discriminator since a single v1 communication can expand into
+        /// several `ReplyEntry` cases (see `TimelineEntry.entries(from:pharmacy:tasks:)`) that would
+        /// otherwise all share the same `communication.identifier`.
+        var id: String {
+            switch self {
+            case let .text(communication, _):
+                return "\(communication.identifier)-text"
+            case let .link(communication, _):
+                return "\(communication.identifier)-link"
+            case let .reservationStatus(communication, _):
+                return "\(communication.identifier)-reservationStatus"
+            case let .pickupCodeHR(communication, _):
+                return "\(communication.identifier)-pickupCodeHR"
+            case let .pickupCodeDMC(communication, _):
+                return "\(communication.identifier)-pickupCodeDMC"
+            case let .deliveryStatus(communication, _):
+                return "\(communication.identifier)-deliveryStatus"
+            case let .paymentInfo(communication, _):
+                return "\(communication.identifier)-paymentInfo"
+            }
+        }
+
+        var unique: ErxTask.Communication.Unique {
+            switch self {
+            case let .text(communication, _),
+                 let .link(communication, _),
+                 let .reservationStatus(communication, _),
+                 let .pickupCodeHR(communication, _),
+                 let .pickupCodeDMC(communication, _),
+                 let .deliveryStatus(communication, _),
+                 let .paymentInfo(communication, _):
+                return communication
+            }
+        }
+    }
+
+    init(from chargeItem: ErxChargeItem) {
+        @Dependency(\.fhirDateFormatter) var fhirDateFormatter
+
+        let timestamp = fhirDateFormatter.date(from: chargeItem.enteredDate ?? "") ?? Date()
+
+        self = .chargeItem(chargeItem, .init(
+            timestamp: timestamp,
+            bodyText: AttributedString(L10n.ordDetailTxtChargeItem(chargeItem.medication?.name ?? "").text),
+            state: .available(label: L10n.ordDetailBtnChargeItem.text),
+            chips: chargeItem.medication?.displayName.map { [$0] } ?? []
+        ))
+    }
+
+    /// - Parameter tasks: The order's related tasks, used to compute this entry's `chipTexts` right
+    ///   away — a chip is only shown when the entry does not relate to all of the order's tasks.
+    /// - Parameter tasks: The order's related tasks, used to compute this entry's `chipTexts` right
+    ///   away — a chip is only shown when the entry does not relate to all of the order's tasks.
+    ///
+    /// A single `communication` can expand into more than one entry: v1 payloads carry no type
+    /// discriminator, so a payload combining e.g. free text and a pickup code renders as one tile
+    /// per populated concern instead of picking a single winner.
+    static func entries(
+        from communication: ErxTask.Communication.Unique,
+        pharmacy: PharmacyLocation?,
+        tasks: [ErxTask]
+    ) -> [TimelineEntry] {
+        switch communication.profile {
+        case .dispReq:
+            guard let payload = communication.payload, payload.communicationType == .text else {
+                return [dispReqEntry(from: communication, pharmacy: pharmacy, tasks: tasks)]
+            }
+            @Dependency(\.fhirDateFormatter) var fhirDateFormatter
+            let timestamp = fhirDateFormatter.date(from: communication.timestamp) ?? Date()
+            return [sentMessageEntry(communication: communication, payload: payload, timestamp: timestamp)]
+        case .reply:
+            return replyEntries(from: communication, pharmacy: pharmacy, tasks: tasks)
+        default:
+            return []
+        }
+    }
+
+    private static func sentMessageEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        timestamp: Date
+    ) -> TimelineEntry {
+        .sentMessage(
+            communication,
+            SentMessageBubbleView.Payload(timestamp: timestamp, text: payload.attributedString)
+        )
+    }
+
+    private static func dispReqEntry(
+        from communication: ErxTask.Communication.Unique,
+        pharmacy: PharmacyLocation?,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        @Dependency(\.fhirDateFormatter) var fhirDateFormatter
+
+        let timestamp = fhirDateFormatter.date(from: communication.timestamp) ?? Date()
+        let unique = ErxTask.Communication.Unique(from: communication, tasks: tasks)
+
+        let bodyText: AttributedString
+        if let name = pharmacy?.name,
+           let formattedText = try? AttributedString(markdown: L10n.ordDetailTxtSendTo(
+               L10n.ordDetailTxtPresc(1).text,
+               Markdown.orderPharmacy(name).link
+           ).text) {
+            bodyText = formattedText
+        } else {
+            let pharmacyName = pharmacy?.name ?? L10n.ordTxtNoPharmacyName.text
+            bodyText = AttributedString(L10n.ordDetailTxtSendTo(
+                L10n.ordDetailTxtPresc(1).text,
+                pharmacyName
+            ).text)
+        }
+        let type: DispenseRequestTile.Payload.DeliveryType
+        switch unique.payload?.supplyOptionsType {
+        case .delivery:
+            type = .delivery
+        case .shipment:
+            type = .shipment
+        default:
+            type = .pickup
+        }
+
+        let payload = DispenseRequestTile.Payload(
+            type: type,
+            timestamp: timestamp,
+            bodyText: bodyText,
+            prescriptionChips: tasks.map {
+                PrescriptionChip(
+                    name: $0.medication?.displayName ?? "",
+                    id: $0.identifier
+                )
+            }
+        )
+        return .dispReq(unique, payload)
+    }
+
+    private static func replyEntries(
+        from communication: ErxTask.Communication.Unique,
+        pharmacy: PharmacyLocation?,
+        tasks: [ErxTask]
+    ) -> [TimelineEntry] {
+        guard let payload = communication.payload else { return [] }
+
+        @Dependency(\.fhirDateFormatter) var fhirDateFormatter
+        let timestamp = fhirDateFormatter.date(from: communication.timestamp) ?? Date()
+
+        switch payload.communicationType {
+        case .text:
+            return [textEntry(communication: communication, payload: payload, pharmacy: pharmacy, timestamp: timestamp)]
+        case .link:
+            return [linkEntry(communication: communication, payload: payload, timestamp: timestamp, tasks: tasks)]
+        case .reservationStatus:
+            return [reservationStatusEntry(communication: communication, payload: payload, tasks: tasks)]
+        case .pickupCodeHR:
+            return [pickupCodeHREntry(
+                communication: communication,
+                payload: payload,
+                timestamp: timestamp,
+                tasks: tasks
+            )]
+        case .pickupCodeDMC:
+            return [pickupCodeDMCEntry(
+                communication: communication,
+                payload: payload,
+                timestamp: timestamp,
+                tasks: tasks
+            )]
+        case .deliveryStatus:
+            guard let entry = deliveryStatusEntry(communication: communication, pharmacy: pharmacy, tasks: tasks) else {
+                return []
+            }
+            return [entry]
+        case .paymentInfo:
+            return [paymentInfoEntry(communication: communication, payload: payload, tasks: tasks)]
+        case .none:
+            return v1ReplyEntries(
+                communication: communication,
+                payload: payload,
+                pharmacy: pharmacy,
+                timestamp: timestamp,
+                tasks: tasks
+            )
+        }
+    }
+
+    /// v1 payloads carry no `communicationType` discriminator, so a single payload can combine
+    /// free text, HR/DMC pickup codes, and a shipment URL all at once. Instead of picking one
+    /// winner (as the pre-v3 UI did), we emit one entry per populated concern; each tile embeds
+    /// `infoText` on its own, so shared payload data appears in every applicable tile.
+    private static func v1ReplyEntries(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        pharmacy: PharmacyLocation?,
+        timestamp: Date,
+        tasks: [ErxTask]
+    ) -> [TimelineEntry] {
+        var entries: [TimelineEntry] = []
+
+        if let text = payload.infoText, !text.isEmpty {
+            entries.append(textEntry(
+                communication: communication,
+                payload: payload,
+                pharmacy: pharmacy,
+                timestamp: timestamp
+            ))
+        }
+        if let hrCode = payload.pickUpCodeHR, !hrCode.isEmpty {
+            entries.append(pickupCodeHREntry(
+                communication: communication,
+                payload: payload,
+                timestamp: timestamp,
+                tasks: tasks
+            ))
+        }
+        if let dmcCode = payload.pickUpCodeDMC, !dmcCode.isEmpty {
+            entries.append(pickupCodeDMCEntry(
+                communication: communication,
+                payload: payload,
+                timestamp: timestamp,
+                tasks: tasks
+            ))
+        }
+        if let url = payload.url, !url.isEmpty {
+            entries.append(linkEntry(
+                communication: communication,
+                payload: payload,
+                timestamp: timestamp,
+                tasks: tasks
+            ))
+        }
+
+        return entries
+    }
+
+    private static func textEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        pharmacy: PharmacyLocation?,
+        timestamp: Date
+    ) -> TimelineEntry {
+        .reply2(.text(
+            communication,
+            ReplyBubbleView.Payload(timestamp: timestamp, title: pharmacy?.name, text: payload.attributedString)
+        ))
+    }
+
+    private static func linkEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        timestamp: Date,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        .reply2(.link(communication, .init(
+            timestamp: timestamp,
+            titleText: L10n.ordDetailSheetTitleShipment.text,
+            bodyText: AttributedString(L10n.ordDetailMsgsTxtUrl.text),
+            noteTitle: L10n.ordDetailShipmentLinkText.text,
+            note: payload.infoText ?? "",
+            url: payload.url.flatMap(URL.init(string:)),
+            chips: chipTexts(for: communication, tasks: tasks)
+        )))
+    }
+
+    private static func reservationStatusEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        .reply2(.reservationStatus(communication, .init(
+            unique: communication,
+            formattedText: payload.attributedString,
+            chips: chipTexts(for: communication, tasks: tasks)
+        )))
+    }
+
+    private static func pickupPayload(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        timestamp: Date,
+        tasks: [ErxTask]
+    ) -> PickupTile.Payload {
+        .init(
+            timestamp: timestamp,
+            titleText: L10n.ordDetailSheetTitleOnPremise.text,
+            bodyText: payload.attributedString,
+            dmcCode: payload.pickUpCodeDMC,
+            hrCode: payload.pickUpCodeHR,
+            chips: chipTexts(for: communication, tasks: tasks)
+        )
+    }
+
+    private static func pickupCodeHREntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        timestamp: Date,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        .reply2(.pickupCodeHR(
+            communication,
+            pickupPayload(communication: communication, payload: payload, timestamp: timestamp, tasks: tasks)
+        ))
+    }
+
+    private static func pickupCodeDMCEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        timestamp: Date,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        .reply2(.pickupCodeDMC(
+            communication,
+            pickupPayload(communication: communication, payload: payload, timestamp: timestamp, tasks: tasks)
+        ))
+    }
+
+    private static func deliveryStatusEntry(
+        communication: ErxTask.Communication.Unique,
+        pharmacy: PharmacyLocation?,
+        tasks: [ErxTask]
+    ) -> TimelineEntry? {
+        guard let deliveryPayload = DeliveryStatusTile.Payload(
+            unique: communication,
+            pharmacy: pharmacy,
+            chips: chipTexts(for: communication, tasks: tasks)
+        ) else {
+            return nil
+        }
+        return .reply2(.deliveryStatus(communication, deliveryPayload))
+    }
+
+    private static func paymentInfoEntry(
+        communication: ErxTask.Communication.Unique,
+        payload: ErxTask.Communication.Payload,
+        tasks: [ErxTask]
+    ) -> TimelineEntry {
+        .reply2(.paymentInfo(communication, .init(
+            unique: communication,
+            formattedText: payload.attributedString,
+            chips: chipTexts(for: communication, tasks: tasks)
+        )))
+    }
+
+    /// A `.reply`/`.reply2` entry only shows a chip when it does not relate to all of the order's
+    /// tasks — otherwise there's nothing to disambiguate it from the others. `.text` never shows
+    /// chips since `ReplyBubbleView` has no chip UI.
+    private static func chipTexts(for communication: ErxTask.Communication.Unique, tasks: [ErxTask]) -> [String] {
+        let relatedTasks = tasks.filter { task in communication.taskIds.contains(task.identifier) }
+            .compactMap { $0.medication?.displayName }
+        if relatedTasks.count > 1, relatedTasks.count == tasks.count {
+            return []
+        }
+        return relatedTasks
+    }
 
     var id: String {
         switch self {
-        case let .dispReq(communication, _, _):
+        case let .dispReq(communication, _):
             return communication.identifier
-        case let .reply(communication, _):
+        case let .sentMessage(communication, _):
             return communication.identifier
-        case let .chargeItem(chargeItem):
+        case let .chargeItem(chargeItem, _):
             return chargeItem.identifier
-        case let .diga(communication, _):
-            return communication.identifier
         case let .euEntry(communication, _):
             return communication.id.uuidString
-        case let .internalCommunication(message):
-            return message.id
+        case let .reply2(entry):
+            return entry.id
         }
     }
 
     var lastUpdated: String {
         switch self {
-        case let .dispReq(communication, _, _):
-            return communication.timestamp
-        case let .reply(communication, _):
-            return communication.timestamp
-        case let .chargeItem(chargeItem):
+        case let .dispReq(_, payload as PayloadProtocol),
+             let .sentMessage(_, payload as PayloadProtocol),
+             let .euEntry(_, payload as PayloadProtocol):
+            return dateToString(date: payload.timestamp) ?? ""
+        case let .reply2(entry):
+            // `entry.unique.timestamp` is the raw FHIR string, which can carry fractional seconds
+            // or a non-UTC offset — round-trip it through the same UTC-normalized formatting as
+            // the other cases so all of them remain lexically comparable.
+            @Dependency(\.fhirDateFormatter) var fhirDateFormatter
+            let date = fhirDateFormatter.date(from: entry.unique.timestamp)
+            return dateToString(date: date) ?? entry.unique.timestamp
+        case let .chargeItem(chargeItem, _):
             return chargeItem.enteredDate ?? ""
-        case let .diga(communication, _):
-            return communication.timestamp
-        case let .euEntry(communication, _):
-            return dateToString(date: communication.timestamp) ?? ""
-        case let .internalCommunication(message):
-            // Temporary convert the Date to a String, will be removed when 'lastUpdated: Date'
-            return dateToString(date: message.timestamp) ?? ""
         }
     }
 
     var isRead: Bool {
         switch self {
-        case let .dispReq(communication, _, _):
+        case let .dispReq(communication, _):
             return communication.isRead
-        case let .reply(communication, _):
+        case let .sentMessage(communication, _):
             return communication.isRead
-        case let .chargeItem(chargeItem):
+        case let .reply2(entry):
+            return entry.unique.isRead
+        case let .chargeItem(chargeItem, _):
             return chargeItem.isRead
-        case let .diga(communication, _):
-            return communication.isRead
         case let .euEntry(communication, _):
             return communication.isRead
-        case let .internalCommunication(message):
-            return message.isRead
         }
     }
 
-    var text: String {
+    var text3: String {
         switch self {
-        case let .dispReq(_, pharmacy, _):
-            let pharmacyName = pharmacy?.name ?? L10n.ordTxtNoPharmacyName.text
-            return L10n.ordDetailTxtSendTo(
-                L10n.ordDetailTxtPresc(1).text,
-                pharmacyName
-            ).text
-        case let .reply(communication, _),
-             let .diga(communication, _):
-            guard let payload = communication.payload else {
-                return L10n.ordDetailTxtError.text
+        case let .dispReq(_, payload as PayloadProtocol),
+             let .sentMessage(_, payload as PayloadProtocol),
+             let .chargeItem(_, payload as PayloadProtocol),
+             let .euEntry(_, payload as PayloadProtocol):
+            return payload.text.map { String($0.characters[...]) } ?? ""
+        case let .reply2(entry):
+            switch entry {
+            case let .text(_, payload as PayloadProtocol),
+                 let .link(_, payload as PayloadProtocol),
+                 let .reservationStatus(_, payload as PayloadProtocol),
+                 let .pickupCodeHR(_, payload as PayloadProtocol),
+                 let .pickupCodeDMC(_, payload as PayloadProtocol),
+                 let .deliveryStatus(_, payload as PayloadProtocol),
+                 let .paymentInfo(_, payload as PayloadProtocol):
+                return payload.text.map { String($0.characters[...]) } ?? ""
             }
-            if let text = communication.payload?.infoText, !text.isEmpty {
-                return text
-            } else if !payload.isPickupCodeEmptyOrNil {
-                return L10n.ordDetailMsgsTxtOnPremise.text
-            } else if payload.url != nil {
-                return L10n.ordDetailMsgsTxtUrl.text
-            } else {
-                return L10n.ordDetailMsgsTxtEmpty.text
-            }
-        case let .chargeItem(chargeItem):
-            return L10n.ordDetailTxtChargeItem(chargeItem.medication?.name ?? "").text
-        case let .euEntry(communication, _):
-            var body = ""
-            var header = ""
-            let code = communication.euAccessCode?.countryCode ?? L10n.ordDetailMsgsTxtUnknownCountry.text
-            let local = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "de_DE")
-            let countryName = local.localizedString(forRegionCode: code) ?? L10n.ordDetailMsgsTxtUnknownCountry.text
-            switch communication.eventType {
-            case .createdAccessCode:
-                body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
-
-                if let validUntil = communication.euAccessCode?.validUntil {
-                    @Dependency(\.uiDateFormatter) var uiFormatter
-                    let formattedDate = uiFormatter.timeOnlyFormatter.string(from: validUntil)
-
-                    @Dependency(\.date) var date
-                    let valid = validUntil > date.now
-
-                    let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
-                        .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
-                    body.append(message)
-                }
-
-                header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
-            case .refreshedAccessCode:
-                body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
-
-                if let validUntil = communication.euAccessCode?.validUntil {
-                    @Dependency(\.uiDateFormatter) var uiFormatter
-                    let formattedDate = uiFormatter.timeOnlyFormatter.string(from: validUntil)
-
-                    @Dependency(\.date) var date
-                    let valid = validUntil > date.now
-
-                    let message = valid ? L10n.ordDetailMsgsTxtCodeValidBody(countryName, formattedDate).text : L10n
-                        .ordDetailMsgsTxtCodeInvalidBody(countryName, formattedDate).text
-                    body.append(message)
-                }
-
-                header = L10n.ordDetailMsgsTxtEuRefreshHeader.text
-            case let .deletedAccessCode(origin):
-                body = L10n.ordDetailMsgsTxtEuCodeBody(countryName).text
-                body.append(L10n.ordDetailMsgsTxtEuDeleteBody(countryName).text)
-
-                if origin == .created {
-                    header = L10n.ordDetailMsgsTxtCreateHeader(countryName, TimelineEntry.countryFlag(from: code)).text
-                } else {
-                    header = L10n.ordDetailMsgsTxtEuRefreshHeader.text
-                }
-            case .addedTask:
-                header = L10n.ordDetailMsgsTxtEuAddHeader.text
-                body = L10n.ordDetailMsgsTxtEuAddBody.text
-            case .removedTask:
-                header = L10n.ordDetailMsgsTxtEuRemoveHeader.text
-                body = L10n.ordDetailMsgsTxtEuRemoveBody.text
-            case .redeemedTask,
-                 .unknown:
-                header = L10n.ordDetailMsgsTxtEuUnknownHeader.text
-                body = L10n.ordDetailMsgsTxtEuUnknownBody.text
-            }
-
-            return "**\(header)**\n\(body)"
-        case let .internalCommunication(message):
-            return message.text
-        }
-    }
-
-    /// Returns formatted text  (e.g. inline markdown)
-    var formattedText: AttributedString {
-        switch self {
-        case let .dispReq(_, pharmacy, _):
-            if let name = pharmacy?.name,
-               let formattedText = try? AttributedString(markdown: L10n.ordDetailTxtSendTo(
-                   L10n.ordDetailTxtPresc(1).text,
-                   Markdown.orderPharmacy(name).link
-               ).text) {
-                return formattedText
-            }
-            return AttributedString(text)
-        case let .reply(communication, _),
-             let .diga(communication, _):
-            if let payload = communication.payload,
-               let text = payload.infoText, !text.isEmpty {
-                @Dependency(\.dataDetector) var dataDetector: DataDetector
-                // Replace all detected phone numbers with markdown links
-                var formattedText = text
-                if let numbers = try? dataDetector.phoneNumbers(text), !numbers.isEmpty {
-                    for number in numbers {
-                        let formattedNumber = Markdown.phoneNumber(number).link
-                        formattedText = formattedText.replacingOccurrences(of: number, with: formattedNumber)
-                    }
-                }
-                if let attributedText = try? AttributedString(markdown: formattedText) {
-                    return attributedText
-                }
-            }
-            return AttributedString(text)
-        case .chargeItem:
-            return AttributedString(text)
-        case .euEntry:
-            if let attributedString = try? AttributedString(
-                markdown: text,
-                options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            ) {
-                return attributedString
-            }
-            return AttributedString(text)
-        case .internalCommunication:
-            if let attributedString = try? AttributedString(
-                markdown: text,
-                options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            ), id != "1" {
-                let paragraphStyle = NSMutableParagraphStyle()
-                let text = NSMutableAttributedString(attributedString)
-                text.enumerateAttributes(in: NSRange(location: 0, length: text.length),
-                                         options: [.reverse]) { attributes, range, _ in
-                    var newAttributes = attributes
-                    if let presentationIntents = attributes[.presentationIntentAttributeName] as? PresentationIntent {
-                        var insertThingy = ""
-                        for presentationIntent in presentationIntents.components {
-                            switch presentationIntent.kind {
-                            case .paragraph:
-                                break
-                            case .orderedList:
-                                break
-                            case .unorderedList:
-                                insertThingy = "\n-. "
-                                paragraphStyle.firstLineHeadIndent = 10.0
-                                paragraphStyle.headIndent = 28.5
-
-                                newAttributes[.paragraphStyle] = paragraphStyle
-                            case let .listItem(ordinal: index):
-                                // For formatting the first listItem needs two \n
-                                if index == 1 {
-                                    insertThingy = "\n\n\(index). "
-                                } else {
-                                    insertThingy = "\n\(index). "
-                                }
-                                // 1. Zeile
-                                paragraphStyle.firstLineHeadIndent = 10.0
-                                // n. Zeile
-                                paragraphStyle.headIndent = 28.5
-
-                                paragraphStyle.paragraphSpacingBefore = 0.0
-                                paragraphStyle.paragraphSpacing = 0.0
-                                paragraphStyle.lineBreakMode = .byWordWrapping
-                                paragraphStyle
-                                    .tabStops = [NSTextTab(textAlignment: .left, location: 20.0, options: [:])]
-
-                                newAttributes[.paragraphStyle] = paragraphStyle
-                            default:
-                                break
-                            }
-                        }
-                        text.insert(NSAttributedString(string: insertThingy), at: range.location)
-                        text.setAttributes(
-                            newAttributes,
-                            range: NSRange(location: range.location, length: range.length + insertThingy.count)
-                        )
-                    }
-                }
-                return AttributedString(text)
-            }
-            return AttributedString(text)
-        }
-    }
-
-    var chipTexts: [String] {
-        switch self {
-        case let .dispReq(_, _, text): return text
-        case let .reply(_, text): return text
-        case let .diga(_, text): return text
-        case let .euEntry(communication, text):
-            switch communication.eventType {
-            case .createdAccessCode,
-                 .refreshedAccessCode,
-                 .deletedAccessCode:
-                // These events are always related to all erxTasks
-                return [L10n.ordDetailTxtChipAll.text]
-            case .addedTask,
-                 .removedTask,
-                 .redeemedTask:
-                // We already load all erxTask and know the name
-                return text
-            case .unknown:
-                return []
-            }
-        case let .chargeItem(chargeItem):
-            guard let displayName = chargeItem.medication?.displayName else { return [] }
-            return [displayName]
-        case let .internalCommunication(message):
-            let chipText: String
-            if message.version == "0.0.0" {
-                // The welcome message has a static chip text
-                chipText = L10n.internMsgWelcomeChip.text
-            } else {
-                chipText = L10n.internMsgChangeLogChip(message.version).text
-            }
-            return [chipText]
-        }
-    }
-
-    struct ActionEntry: Identifiable {
-        let id: ActionType
-        let name: String
-//        let action: OrderDetailDomain.Action
-
-        var accessibilityIdentifier: String {
-            switch id {
-            case .ordDetailBtnOnPremise:
-                return A11y.orderDetail.list.ordDetailBtnDmc
-            case .ordDetailBtnLink:
-                return A11y.orderDetail.list.ordDetailBtnLink
-            case .euRevokePermission:
-                return A11y.orderDetail.list.ordDetailBtnRevokeAccessCode
-            case .euShowAccessCode:
-                return A11y.orderDetail.list.ordDetailBtnRefreshCode
-            case .loadAndShowPharmacy,
-                 .ordDetailBtnError,
-                 .ordDetailBtnChargeItem:
-                return ""
-            }
-        }
-
-        enum ActionType: String {
-            case loadAndShowPharmacy
-            case ordDetailBtnError
-            case ordDetailBtnOnPremise
-            case ordDetailBtnLink
-            case ordDetailBtnChargeItem
-            case euShowAccessCode
-            case euRevokePermission
-        }
-    }
-
-    var actions: IdentifiedArrayOf<ActionEntry> {
-        switch self {
-        case let .dispReq(_, pharmacy, _):
-            guard let name = pharmacy?.name else {
-                return IdentifiedArray(uniqueElements: [])
-            }
-            return IdentifiedArray(uniqueElements: [
-//                ActionEntry(id: .loadAndShowPharmacy, name: name, action: .loadAndShowPharmacy),
-            ])
-        case let .reply(communication, _),
-             let .diga(communication, _):
-            guard let payload = communication.payload else {
-                return IdentifiedArray(uniqueElements: [
-//                    ActionEntry(
-//                        id: .ordDetailBtnError,
-//                        name: L10n.ordDetailBtnError.text,
-//                        action: .openMail(message: communication.payloadJSON ?? "")
-//                    ),
-                ])
-            }
-            var actions: IdentifiedArrayOf<ActionEntry> = .init(uniqueElements: [])
-            if !payload.isPickupCodeEmptyOrNil {
-//                actions.append(ActionEntry(
-//                    id: .ordDetailBtnOnPremise,
-//                    name: L10n.ordDetailBtnOnPremise.text,
-//                    action: .showPickupCode(dmcCode: payload.pickUpCodeDMC, hrCode: payload.pickUpCodeHR)
-//                ))
-            }
-            if let urlString = payload.url,
-               !urlString.isEmpty,
-               let url = URL(string: urlString) {
-//                actions.append(ActionEntry(
-//                    id: .ordDetailBtnLink,
-//                    name: L10n.ordDetailBtnLink.text,
-//                    action: .openUrl(url: url)
-//                ))
-            }
-            return actions
-        case let .euEntry(communication, _):
-            var actions: IdentifiedArrayOf<ActionEntry> = .init(uniqueElements: [])
-            @Dependency(\.date) var date
-            if communication.euAccessCode?.accessCode != nil,
-               let validUntil = communication.euAccessCode?.validUntil, date.now < validUntil {
-//                actions.append(.init(id: .euShowAccessCode,
-//                                     name: L10n.ordDetailBtnRefreshCode.text,
-//                                     action: .showEuAccessCode))
-//
-//                actions.append(.init(id: .euRevokePermission,
-//                                     name: L10n.ordDetailBtnRevokeCode.text,
-//                                     action: .showRevokeSheet))
-            }
-            return actions
-        case let .chargeItem(chargeItem):
-            return IdentifiedArray(uniqueElements: [
-//                ActionEntry(
-//                    id: .ordDetailBtnChargeItem,
-//                    name: L10n.ordDetailBtnChargeItem.text,
-//                    action: .showChargeItem(chargeItem)
-//                ),
-            ])
-        case .internalCommunication:
-            return IdentifiedArray(uniqueElements: [])
         }
     }
 }
 
+extension ErxTask.Communication.Payload {
+    var attributedString: AttributedString? {
+        if let text = infoText, !text.isEmpty {
+            @Dependency(\.dataDetector) var dataDetector: DataDetector
+            // Replace all detected phone numbers with markdown links
+            var formattedText = text
+            if let numbers = try? dataDetector.phoneNumbers(text), !numbers.isEmpty {
+                for number in numbers {
+                    let formattedNumber = TimelineEntry.Markdown.phoneNumber(number).link
+                    formattedText = formattedText.replacingOccurrences(of: number, with: formattedNumber)
+                }
+            }
+            if let attributedText = try? AttributedString(markdown: formattedText) {
+                return attributedText
+            }
+        }
+        return nil
+    }
+}
+
 extension TimelineEntry {
+    /// Pharmacy replies are rendered as a chat bubble, all other entries as a notification card.
+    var isReplyMessage: Bool {
+        switch self {
+        case .reply2(.text), .sentMessage:
+            return true
+        case .reply2:
+            return false
+        case .dispReq, .chargeItem, .euEntry:
+            return false
+        }
+    }
+
+    /// Centered title shown on notification cards. `nil` when the entry carries its title inline.
+    var title: String? {
+        switch self {
+        case .dispReq:
+            return L10n.ordDetailTxtOrderPlacedTitle.text
+        case .chargeItem:
+            return L10n.ordDetailTxtInvoiceReceivedTitle.text
+        case .reply2, .euEntry, .sentMessage:
+            return nil
+        }
+    }
+
     struct Timeline<T> {
         let value: T
         let name: String
@@ -435,10 +595,15 @@ extension TimelineEntry {
         }
     }
 
+    /// Formats a `Date` as a fixed-offset (UTC) ISO-8601-like string so it can be lexically
+    /// compared against the raw FHIR timestamp strings used elsewhere in `lastUpdated` (which are
+    /// always UTC). `DateFormatter` defaults to the device's local timezone, which — mixed with
+    /// UTC-based raw strings — silently broke chronological sorting across cases.
     func dateToString(date: Date?) -> String? {
         guard let date else { return nil }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
         return formatter.string(from: date)
     }
 
@@ -450,3 +615,5 @@ extension TimelineEntry {
             .reduce(into: "") { $0.unicodeScalars.append($1) }
     }
 }
+
+// swiftlint:enable file_length type_body_length

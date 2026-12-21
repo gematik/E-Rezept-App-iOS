@@ -85,6 +85,12 @@ public struct CardWallIntroductionDomain { // swiftlint:disable:this type_body_l
         var loading = false
         @Presents public var destination: Destination.State?
 
+        /// Whether the user has the Gesundheitskarte (eGK) flow available as an alternative to gID.
+        /// PKV-insured users have no eGK option, so this also drives whether gID is shown as recommended.
+        var hasEgkAlternative: Bool {
+            insuranceType != .pKV
+        }
+
         init(
             isNFCReady: Bool,
             profileId: UUID,

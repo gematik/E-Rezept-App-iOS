@@ -283,6 +283,24 @@ extension FHIRClient {
         return execute(operation: ErxTaskFHIROperation.redeem(order: order, handler: handler))
     }
 
+    /// Convenience function for sending a plain free-text `Communication` about an already existing order,
+    /// without placing a new redeem request
+    /// - Parameter order: The information relevant for sending the message
+    /// - Returns: `true` if the server responds without error and parsing has been successful, otherwise error
+    public func sendCommunication(order: ErxTaskOrder) -> AnyPublisher<ErxTaskOrder, FHIRClient.Error> {
+        let handler = DefaultFHIRResponseHandler { (fhirResponse: FHIRClient.Response) -> ErxTaskOrder in
+            do {
+                _ = try FHIRClient.decoder.decode(ModelsR4.Communication.self, from: fhirResponse.body)
+            } catch {
+                throw Error.decoding(error)
+            }
+
+            return order
+        }
+
+        return execute(operation: ErxTaskFHIROperation.sendCommunication(order: order, handler: handler))
+    }
+
     /// Requests all communication Resources for the logged in user
     ///
     /// [REQ:gemSpec_eRp_FdV:A_19984] validate pharmacy data format conforming to FHIR

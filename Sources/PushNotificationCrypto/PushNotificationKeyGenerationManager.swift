@@ -48,7 +48,7 @@ public enum PushNotificationKeyGenerationManager {
 
     /// Creates a new random initial shared secret (ISS) and records the current year-month.
     /// - Returns: A tuple of the ISS (32 bytes) and the year-month string when it was created.
-    /// [REQ:gemF_PushNotification:A_27174] Generates iss (32 bytes, >=120 bit entropy) and time_iss_created
+    /// [REQ:gemF_PushNotification:A_27174#3] Generates iss (32 bytes, >=120 bit entropy) and time_iss_created
     public static func createInitialSharedSecret() -> (iss: Data, timeCreated: String) {
         let key = SymmetricKey(size: .bits256)
         let iss = key.withUnsafeBytes { Data(Array($0)) }
@@ -64,7 +64,7 @@ public enum PushNotificationKeyGenerationManager {
     ///   - iss: The initial shared secret (32 bytes).
     ///   - timeISSCreated: The year-month when the ISS was created (e.g. "2023-09").
     /// - Returns: The first `KeyGeneration`.
-    /// [REQ:gemF_PushNotification:A_27176] Initial derivation of shared-secret/AES-key for time_iss_created
+    /// [REQ:gemF_PushNotification:A_27176#3] Initial derivation of shared-secret/AES-key for time_iss_created
     public static func createFirstKeyGeneration(iss: Data, timeISSCreated: String) -> KeyGeneration {
 //        let nextMonth = incrementMonth(timeISSCreated)
         let keyPair = PushNotificationKeyDerivation.deriveKeyPair(from: iss, info: timeISSCreated)
@@ -84,7 +84,7 @@ public enum PushNotificationKeyGenerationManager {
     ///   - current: The most recent generation available.
     /// - Returns: An array of all newly derived generations (not including `current`),
     ///   ordered oldest-first. Returns empty if `current` is already at or past `targetMonth`.
-    /// [REQ:gemF_PushNotification:A_27179] Derives missing key generations up to time_message_encrypted
+    /// [REQ:gemF_PushNotification:A_27179#1] Derives missing key generations up to time_message_encrypted
     public static func advanceTo(
         targetMonth: String,
         from current: KeyGeneration
@@ -118,7 +118,7 @@ public enum PushNotificationKeyGenerationManager {
     ///   - currentMonth: The reference year-month (typically the current month).
     ///   - generations: The list of generations to clean up.
     /// - Returns: The filtered list of generations.
-    /// [REQ:gemF_PushNotification:A_27180] Deletes secrets/keys older than two months relative to newest
+    /// [REQ:gemF_PushNotification:A_27180#1] Deletes secrets/keys older than two months relative to newest
     public static func cleanupOldKeyGenerations(
         currentMonth: String,
         generations: [KeyGeneration]

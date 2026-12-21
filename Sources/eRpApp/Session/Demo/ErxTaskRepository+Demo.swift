@@ -98,6 +98,8 @@ extension ErxTaskRepository {
                 await store.update(with: task)
             }, redeem: { order in
                 order
+            }, sendCommunication: { order in
+                order
             }, loadLocalCommunications: { _ in
                 ErxTask.Communication.Dummies.multipleCommunications1 +
                     ErxTask.Communication.Dummies.multipleCommunications2

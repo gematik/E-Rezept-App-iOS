@@ -454,22 +454,9 @@ extension DebugView {
                         Text("EU Redeem prescriptions")
                     }
                     Section {
-                        Toggle("Enable Push Notifications", isOn: Binding(store.$enablePushNotifications))
-                    } header: {
-                        Text("Push Notifications")
-                    }
-                    Section {
                         Toggle("Communications V3 Feature", isOn: Binding(store.$communicationsV3Feature))
                     } header: {
                         Text("Communications V3")
-                    }
-                    Section {
-                        Toggle(
-                            "Use Workflow 1.6 instead of 1.5 for sending communications and consents",
-                            isOn: Binding(store.$useWorkflow16)
-                        )
-                    } header: {
-                        Text("FHIR Workflow 1.6")
                     }
                     Section {
                         TextField(

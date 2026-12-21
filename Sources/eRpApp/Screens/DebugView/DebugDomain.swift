@@ -50,8 +50,6 @@ struct DebugDomain {
         @Shared(.appDefaults) var appDefaults
         @Shared(.euRedeemPrescriptionsFeature) var euRedeemPrescriptionsFeature: Bool
         @Shared(.communicationsV3Feature) var communicationsV3Feature: Bool
-        @Shared(.useWorkflow16ForSending) var useWorkflow16: Bool
-        @Shared(.enablePushNotifications) var enablePushNotifications: Bool
 
         @Shared(.isVirtualEGKEnabled) var isVirtualEGKEnabled
         @Shared(.virtualEGKCCHAut) var virtualEGKCCHAut
@@ -438,7 +436,7 @@ struct DebugDomain {
         case let .initializePushNotificationKeyChain(iss, timeISSCreated, keyIdentifier):
             return .run { _ in
                 let issData = try Data(hex: iss)
-                try pushNotificationCrypto.initializeKeyChain(issData, timeISSCreated, keyIdentifier)
+                try pushNotificationCrypto.initializeKeyGeneration(issData, timeISSCreated, keyIdentifier)
             }
         case let .encryptPushNotificationPayload(plaintext, keyIdentifier):
             do {
@@ -528,14 +526,6 @@ struct DebugDomain {
             case success
             case failure(Error)
         }
-    }
-}
-
-extension SharedReaderKey
-    where Self == AppStorageKey<Bool>.Default {
-    /// A key to determine whether the app should show settings for push notifications.
-    public static var enablePushNotifications: Self {
-        Self[.appStorage("enable_push_notifications"), default: false]
     }
 }
 

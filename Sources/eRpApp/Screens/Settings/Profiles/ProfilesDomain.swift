@@ -102,58 +102,6 @@ struct ProfilesDomain {
     }
 }
 
-extension Profile.Color {
-    var viewModelColor: ProfileColor {
-        switch self {
-        case .grey:
-            return .grey
-        case .yellow:
-            return .yellow
-        case .red:
-            return .red
-        case .green:
-            return .green
-        case .blue:
-            return .blue
-        }
-    }
-}
-
-extension Profile.ProfilePictureType {
-    var viewModelPicture: ProfilePicture {
-        switch self {
-        case .baby:
-            return .baby
-        case .boyWithCard:
-            return .boyWithCard
-        case .developer:
-            return .developer
-        case .doctorFemale:
-            return .doctorFemale
-        case .pharmacist:
-            return .pharmacist
-        case .manWithPhone:
-            return .manWithPhone
-        case .oldDoctor:
-            return .oldDoctor
-        case .oldMan:
-            return .oldMan
-        case .oldWoman:
-            return .oldWoman
-        case .doctorMale:
-            return .doctorMale
-        case .pharmacist2:
-            return .pharmacist2
-        case .wheelchair:
-            return .wheelchair
-        case .womanWithPhone:
-            return .womanWithPhone
-        case .none:
-            return .none
-        }
-    }
-}
-
 extension ProfilesDomain {
     enum Dummies {
         static let state = State(

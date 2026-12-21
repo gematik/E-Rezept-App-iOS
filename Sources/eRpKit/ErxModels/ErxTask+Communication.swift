@@ -43,6 +43,14 @@ extension ErxTask {
         public let timestamp: String
         /// `true` if user has interacted with this communication, otherwise false if loaded from server
         public var isRead: Bool
+        /// Stores if the user marked the communication as `isArchived`.
+        public private(set) var archived: Bool?
+        /// `true` once the user marked the message as completed.
+        public var isArchived: Bool {
+            get { archived ?? false }
+            set { archived = newValue }
+        }
+
         /// JSON string containing informations the actual message (to-do: parse into object)
         public let payloadJSON: String?
         /// Parsed `payloadJSON` into `Payload` or nil if format is wrong
@@ -63,6 +71,7 @@ extension ErxTask {
         ///   - timestamp: Date time string representing the time of sending the communication
         ///   - payloadJSON: Payload contains informations about the actual message
         ///   - isRead: Indicates if the user has interacted (true) with this communication resource
+        ///   - isArchived: Indicates if the user marked the message as completed
         public init(
             identifier: String,
             profile: Profile,
@@ -72,7 +81,8 @@ extension ErxTask {
             orderId: String? = nil,
             timestamp: String,
             payloadJSON: String?,
-            isRead: Bool = false
+            isRead: Bool = false,
+            isArchived: Bool? = nil
         ) {
             self.identifier = identifier
             self.taskId = taskId
@@ -82,6 +92,7 @@ extension ErxTask {
             self.timestamp = timestamp
             self.payloadJSON = payloadJSON
             self.isRead = isRead
+            archived = isArchived
             self.profile = profile
             payload = try? Payload.from(string: payloadJSON)
         }
@@ -410,6 +421,7 @@ extension ErxTask.Communication: Comparable, Hashable {
     public struct Unique: Equatable, Identifiable, Codable, Sendable {
         public let identifier: String
         public let profile: Profile
+        public let tasks: [ErxTask]
         public let taskIds: [String]
         public let insuranceId: String
         public let telematikId: String
@@ -425,6 +437,30 @@ extension ErxTask.Communication: Comparable, Hashable {
         public init(
             identifier: String,
             profile: Profile,
+            tasks: [ErxTask],
+            insuranceId: String,
+            telematikId: String,
+            orderId: String? = nil,
+            timestamp: String,
+            payloadJSON: String? = nil,
+            isRead: Bool = false
+        ) {
+            self.identifier = identifier
+            self.tasks = tasks
+            taskIds = tasks.map(\.id)
+            self.insuranceId = insuranceId
+            self.telematikId = telematikId
+            self.orderId = orderId
+            self.timestamp = timestamp
+            self.payloadJSON = payloadJSON
+            self.isRead = isRead
+            self.profile = profile
+            payload = try? Payload.from(string: payloadJSON)
+        }
+
+        public init(
+            identifier: String,
+            profile: Profile,
             taskIds: [String],
             insuranceId: String,
             telematikId: String,
@@ -434,6 +470,7 @@ extension ErxTask.Communication: Comparable, Hashable {
             isRead: Bool = false
         ) {
             self.identifier = identifier
+            tasks = []
             self.taskIds = taskIds
             self.insuranceId = insuranceId
             self.telematikId = telematikId
@@ -448,6 +485,7 @@ extension ErxTask.Communication: Comparable, Hashable {
         public init(from communication: ErxTask.Communication) {
             identifier = communication.identifier
             taskIds = [communication.taskId]
+            tasks = []
             insuranceId = communication.insuranceId
             telematikId = communication.telematikId
             orderId = communication.orderId
@@ -456,6 +494,20 @@ extension ErxTask.Communication: Comparable, Hashable {
             isRead = communication.isRead
             profile = communication.profile
             payload = try? Payload.from(string: communication.payloadJSON)
+        }
+
+        public init(from unique: Self, tasks: [ErxTask]) {
+            identifier = unique.identifier
+            taskIds = unique.taskIds
+            self.tasks = tasks
+            insuranceId = unique.insuranceId
+            telematikId = unique.telematikId
+            orderId = unique.orderId
+            timestamp = unique.timestamp
+            payloadJSON = unique.payloadJSON
+            isRead = unique.isRead
+            profile = unique.profile
+            payload = try? Payload.from(string: unique.payloadJSON)
         }
     }
 

@@ -49,7 +49,7 @@ struct SettingsView: View {
 
                     SettingsExploreView(store: store)
 
-                    SettingsContactInfoView()
+                    SettingsContactInfoView(store: store)
 
                     SettingsLegalInfoView(store: store)
 

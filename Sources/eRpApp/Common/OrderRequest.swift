@@ -20,10 +20,12 @@
 // For additional notes and disclaimer from gematik and in case of changes by gematik find details in the "Readme" file.
 //
 
+import Dependencies
 import eRpKit
 import Foundation
 import OpenSSL
 import Pharmacy
+import Sharing
 
 // swiftlint:disable:next type_name
 protocol eRpRemoteStorageOrder {
@@ -150,32 +152,72 @@ struct OrderRequest: eRpRemoteStorageOrder, Equatable, Codable {
     }
 }
 
+extension OrderRequest {
+    func asErxTaskOrderPayloadV1() -> ErxTaskOrder.Payload {
+        ErxTaskOrder.Payload(
+            version: 1,
+            supplyOptionsType: redeemType,
+            name: name ?? "",
+            address: address?.asArray() ?? [],
+            hint: hint ?? "",
+            phone: phone ?? ""
+        )
+    }
+
+    func asErxTaskOrderPayloadV3() -> ErxTaskOrder.Payload {
+        @Dependency(\.uuid) var uuid
+
+        let nameParts = ErxTaskOrder.Payload.nameParts(from: name)
+
+        return ErxTaskOrder.Payload(
+            version: 3,
+            communicationType: .order,
+            supplyOptionsType: redeemType,
+            firstname: nameParts.firstname,
+            lastname: nameParts.lastname,
+            addressLine: address?.street,
+            postcode: address?.zip,
+            city: address?.city,
+            country: "DE",
+            phone: phone,
+            hint: hint,
+            text: text,
+            email: mail,
+            transactionID: uuid().uuidString
+        )
+    }
+}
+
 extension ErxTaskOrder {
     init(_ order: OrderRequest) throws {
         guard let telematikId = order.telematikId else {
             throw RedeemServiceError.internalError(.missingTelematikId)
         }
-        let version = 1
-        if case let .invalid(error) = Validator().isValidErxTaskOrderInput(
-            version: version,
-            redeemOption: order.redeemType,
-            name: order.name,
-            address: order.address,
-            hint: order.hint,
-            phone: order.phone,
-            mail: order.mail
-        ) {
+        @Shared(.communicationsV3Feature) var communicationsV3Feature
+        let validator = Validator(version: communicationsV3Feature ? .v3 : .v1)
+        let validation = validator.isValidErxTaskOrderInput(
+            input: .init(
+                redeemOption: order.redeemType,
+                name: order.name,
+                address: order.address,
+                hint: order.hint,
+                text: order.text,
+                phone: order.phone,
+                mail: order.mail
+            )
+        )
+        if case let .invalid(error) = validation {
             throw ErxTaskOrder.Error.invalidErxTaskOrderInput(error)
         }
 
-        let payload = ErxTaskOrder.Payload(
-            version: version,
-            supplyOptionsType: order.redeemType,
-            name: order.name ?? "",
-            address: order.address?.asArray() ?? [],
-            hint: order.hint ?? "",
-            phone: order.phone ?? ""
-        )
+        let payload: ErxTaskOrder.Payload
+        @Dependency(\.uuid) var uuid
+
+        if communicationsV3Feature {
+            payload = order.asErxTaskOrderPayloadV3()
+        } else {
+            payload = order.asErxTaskOrderPayloadV1()
+        }
         self.init(
             identifier: order.orderID.uuidString,
             erxTaskId: order.taskID,

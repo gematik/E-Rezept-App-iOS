@@ -23,6 +23,7 @@
 import Dependencies
 import FeatureHelpers
 import Foundation
+import OSLog
 import UserNotifications
 
 extension SceneDelegate {
@@ -54,11 +55,22 @@ extension SceneDelegate {
 
         func userNotificationCenter(
             _: UNUserNotificationCenter,
-            willPresent _: UNNotification,
+            willPresent notification: UNNotification,
             withCompletionHandler completionHandler:
             @escaping (UNNotificationPresentationOptions) -> Void
         ) {
-            completionHandler(.banner)
+            // Confirms the delegate is consulted for foreground delivery; absence of this line for an
+            // arriving notification means it was not registered at delivery time.
+            Logger.eRpApp.debug(
+                "willPresent notification \(notification.request.identifier, privacy: .public)"
+            )
+            completionHandler(Self.presentationOptions)
         }
+
+        /// Presentation options used while the app is in the foreground. `.banner` alone shows the
+        /// notification but drops it afterwards and stays silent; `.list` keeps it in Notification
+        /// Center and `.sound` makes it audible. Applies to every notification type (Fachdienst
+        /// pushes and local medication reminders alike).
+        static let presentationOptions: UNNotificationPresentationOptions = [.banner, .list, .sound]
     }
 }

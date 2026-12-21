@@ -167,6 +167,8 @@ screens:
     name: "orders:pickupCode"
   orders_pharmacyDetail:
     name: "orders:pharmacyDetail"
+  orders_detail_courierMap:
+    name: "orders:detail:courierMap"
   alert:
     name: "General Alert Dialog"
   errorAlert:
@@ -219,6 +221,8 @@ screens:
     name: "settings:additionalLicence"
   settings_termsOfUse:
     name: "settings:termsOfUse"
+  settings_reportBarrier:
+    name: "settings:reportBarrier"
   profile:
     name: "profile"
   profile_editPicture:
@@ -233,8 +237,10 @@ screens:
     name: "profile:registeredDevices"
   profile_auditEvents:
     name: "profile:auditEvents"
-  profile_notificationChannels:
-    name: "profile:notificationChannels"
+  profile_pushNotificationChannels:
+    name: "profile:pushNotificationChannels"
+  profile_registeredPushers:
+    name: "profile:registeredPushers"
   profile_insuranceDrawer:
     name: "profile:insuranceDrawer"
   chargeItemList:

@@ -27,6 +27,7 @@ import eRpKit
 import eRpResources
 import FeatureHelpers
 import Nimble
+import UserNotifications
 import XCTest
 
 @MainActor
@@ -50,6 +51,7 @@ final class MedicationReminderListDomainTests: XCTestCase {
             }
             dependencies.schedulers = Schedulers(uiScheduler: mainQueue.eraseToAnyScheduler())
             dependencies.userProfileService = mockUserProfileService
+            dependencies.userNotificationAuthorization.status = { .authorized }
         }
         await sut.send(.loadProfileMedicationReminder([MedicationReminderListDomainTests.FixturesB.profileErxTask]))
 
@@ -62,6 +64,8 @@ final class MedicationReminderListDomainTests: XCTestCase {
                 medicationProfileReminderList: [MedicationReminderListDomainTests.FixturesB.medicationSchedule1]
             )]
         }
+        await sut.receive(.finishedLoadingReminders)
+        await sut.receive(.notificationsDisabledChanged(false))
     }
 
     func testLoadingMedicationScheduleFailure() async {
@@ -116,6 +120,7 @@ final class MedicationReminderListDomainTests: XCTestCase {
             }
             dependencies.schedulers = Schedulers(uiScheduler: mainQueue.eraseToAnyScheduler())
             dependencies.userProfileService = mockUserProfileService
+            dependencies.userNotificationAuthorization.status = { .authorized }
         }
         let expectedProfiles = [
             UserProfile.Fixtures.theo,
@@ -149,6 +154,8 @@ final class MedicationReminderListDomainTests: XCTestCase {
                 medicationProfileReminderList: []
             )]
         }
+        await sut.receive(.finishedLoadingReminders)
+        await sut.receive(.notificationsDisabledChanged(false))
     }
 
     func testLoadingProfileFailure() async {
@@ -205,6 +212,84 @@ final class MedicationReminderListDomainTests: XCTestCase {
             state.profileMedicationReminder = []
         }
         await expect(medicationScheduleRepositoryDeleteCounter.value).toEventually(equal(1))
+    }
+
+    // MARK: - Notification authorization
+
+    func testFinishedLoadingReminders_whenDenied_setsNotificationsDisabled() async {
+        let sut = TestStore(initialState: .init()) {
+            MedicationReminderListDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .denied }
+        }
+
+        await sut.send(.finishedLoadingReminders)
+        await sut.receive(.notificationsDisabledChanged(true)) { state in
+            state.notificationsDisabled = true
+        }
+    }
+
+    func testFinishedLoadingReminders_whenNotDetermined_setsNotificationsDisabled() async {
+        let sut = TestStore(initialState: .init()) {
+            MedicationReminderListDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .notDetermined }
+        }
+
+        await sut.send(.finishedLoadingReminders)
+        await sut.receive(.notificationsDisabledChanged(true)) { state in
+            state.notificationsDisabled = true
+        }
+    }
+
+    func testFinishedLoadingReminders_whenAuthorized_clearsNotificationsDisabled() async {
+        var initialState = MedicationReminderListDomain.State()
+        initialState.notificationsDisabled = true
+        let sut = TestStore(initialState: initialState) {
+            MedicationReminderListDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .authorized }
+        }
+
+        await sut.send(.finishedLoadingReminders)
+        await sut.receive(.notificationsDisabledChanged(false)) { state in
+            state.notificationsDisabled = false
+        }
+    }
+
+    func testProfileMedicationRemindersToDisplay_forcesEntriesOffWhenNotificationsDisabled() {
+        // FixturesB.medicationSchedule1 is active.
+        var state = MedicationReminderListDomain.State(profileMedicationReminder: [
+            .init(
+                profile: Self.FixturesB.profileErxTask,
+                medicationProfileReminderList: [Self.FixturesB.medicationSchedule1]
+            ),
+        ])
+
+        state.notificationsDisabled = false
+        expect(state.profileMedicationRemindersToDisplay.first?.medicationProfileReminderList.first?.isActive) == true
+
+        state.notificationsDisabled = true
+        expect(state.profileMedicationRemindersToDisplay.first?.medicationProfileReminderList.first?.isActive) == false
+    }
+
+    func testSelectMedicationReminder_resolvesPersistedScheduleNotDisplayCopy() async {
+        // The display projection would hand over a copy with `isActive` forced off; selection must open the
+        // setup with the persisted (active) schedule so save cannot deactivate it.
+        var displayCopy = Self.FixturesB.medicationSchedule1
+        displayCopy.isActive = false
+        let sut = TestStore(initialState: .init(profileMedicationReminder: [
+            .init(
+                profile: Self.FixturesB.profileErxTask,
+                medicationProfileReminderList: [Self.FixturesB.medicationSchedule1]
+            ),
+        ])) {
+            MedicationReminderListDomain()
+        }
+
+        await sut.send(.selectMedicationReminder(displayCopy)) { state in
+            state.destination = .medicationReminder(.init(medicationSchedule: Self.FixturesB.medicationSchedule1))
+        }
     }
 }
 

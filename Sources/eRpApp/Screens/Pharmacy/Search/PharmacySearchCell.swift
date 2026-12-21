@@ -22,6 +22,7 @@
 
 import eRpKit
 import eRpStyleKit
+import FeatureHelpers
 import SwiftUI
 
 struct PharmacySearchCell: View {

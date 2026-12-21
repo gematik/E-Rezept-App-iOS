@@ -39,7 +39,10 @@ struct MedicationReminderSetupView: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $store.medicationSchedule.isActive.animation()) {
+                Toggle(isOn: Binding(
+                    get: { store.reminderActiveDisplayed },
+                    set: { store.send(.activeToggled($0), animation: .default) }
+                )) {
                     Text(L10n.medReminderBtnActivationToggle)
                 }
                 .accessibilityIdentifier(A11y.medicationReminder.medReminderBtnActivationToggle)
@@ -71,7 +74,7 @@ struct MedicationReminderSetupView: View {
             }
             .headerProminence(.increased)
 
-            if store.medicationSchedule.isActive {
+            if store.reminderActiveDisplayed {
                 Section {
                     Button {
                         store.send(.showRepetitionDetails)
@@ -201,6 +204,10 @@ struct MedicationReminderSetupView: View {
             RepetitionView(store: store)
         }
         .background(Colors.backgroundSecondary)
+        .onAppear {
+            store.send(.onAppear)
+        }
+        .alert($store.scope(state: \.alert, action: \.alert))
         .navigationTitle(L10n.medReminderTxtTitle.text)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

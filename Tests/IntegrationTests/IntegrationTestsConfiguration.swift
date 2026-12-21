@@ -112,7 +112,7 @@ let integrationTestsEnvironmentRU: IntegrationTestsConfiguration = {
 }()
 
 let integrationTestsEnvironmentRUDev: IntegrationTestsConfiguration = {
-    guard let appConfiguration = environmentRU else {
+    guard let appConfiguration = environmentRUDEV else {
         preconditionFailure("Environment RU_DEV not found")
     }
     return IntegrationTestsConfiguration(

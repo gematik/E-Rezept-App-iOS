@@ -91,8 +91,7 @@ public struct ConsentView: View {
                     }
                 )
                 .buttonStyle(.primary(
-                    isEnabled: store.consentType != .granted,
-                    width: .wideHugging
+                    isEnabled: store.consentType != .granted
                 ))
                 .disabled(store.consentType == .granted)
                 .accessibilityIdentifier(A11y.redeem.eu.consent.eurdmBtnConsentAccept)
@@ -104,13 +103,13 @@ public struct ConsentView: View {
                     }
                 )
                 .buttonStyle(.primary(
-                    isEnabled: store.consentType != .notGranted,
-                    width: .wideHugging
+                    isEnabled: store.consentType != .notGranted
                 ))
                 .disabled(store.consentType == .notGranted)
                 .accessibilityIdentifier(A11y.redeem.eu.consent.eurdmBtnConsentDecline)
             }
             .padding(.bottom, 24)
+            .padding(.horizontal, 32)
         }
         .navigationBarItems(
             trailing: Button {

@@ -248,6 +248,37 @@ extension CodeDomain.State {
     }
 }
 
+extension CommunicationModuleDomain.State {
+    func routeName() -> String? {
+        if let pathId = path.ids.last,
+            let path = path[id: pathId] {
+            switch path {
+            case let .threadDetail(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .internalMessageDetail(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .prescriptionDetail(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .chargeItemDetail(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .pharmacyDetail(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .pickupCode(state: state):
+                return state.routeName() ?? path.analyticsName
+            case let .euAccessCode(state: state):
+                return state.routeName() ?? path.analyticsName
+            }
+        }
+        guard let destination else { return nil }
+        switch destination {
+            case .euRevoke:
+                return destination.analyticsName
+            case let .cardWall(state: state):
+                return state.routeName() ?? destination.analyticsName
+        }
+    }
+}
+
 extension ConsentDomain.State {
     func routeName() -> String? {
         guard let destination else { return nil }
@@ -259,6 +290,16 @@ extension ConsentDomain.State {
 }
 
 extension CountrySelectionDomain.State {
+    func routeName() -> String? {
+        guard let destination else { return nil }
+        switch destination {
+            case .alert:
+                return destination.analyticsName
+        }
+    }
+}
+
+extension CourierMapDomain.State {
     func routeName() -> String? {
         guard let destination else { return nil }
         switch destination {
@@ -373,7 +414,7 @@ extension EditProfileDomain.State {
                 return destination.analyticsName
             case let .auditEvents(state: state):
                 return state.routeName() ?? destination.analyticsName
-            case let .notificationChannels(state: state):
+            case let .pushNotificationChannels(state: state):
                 return state.routeName() ?? destination.analyticsName
             case let .registeredDevices(state: state):
                 return state.routeName() ?? destination.analyticsName
@@ -541,6 +582,16 @@ extension InstructionsDomain.State {
     }
 }
 
+extension InternalMessageThreadDomain.State {
+    func routeName() -> String? {
+        guard let destination else { return nil }
+        switch destination {
+            case .alert:
+                return destination.analyticsName
+        }
+    }
+}
+
 extension MainDomain.State {
     func routeName() -> String? {
         if let pathId = path.ids.last,
@@ -668,7 +719,13 @@ extension MedicationReminderSetupDomain.State {
 
 extension MessageThreadDomain.State {
     func routeName() -> String? {
-        return nil
+        guard let destination else { return nil }
+        switch destination {
+            case .alert:
+                return destination.analyticsName
+            case let .courierMap(state: state):
+                return state.routeName() ?? destination.analyticsName
+        }
     }
 }
 
@@ -676,17 +733,9 @@ extension MessageThreadListDomain.State {
     func routeName() -> String? {
         guard let destination else { return nil }
         switch destination {
-            case let .orderDetail(state: state):
-                return state.routeName() ?? destination.analyticsName
             case .alert:
                 return destination.analyticsName
         }
-    }
-}
-
-extension NotificationChannelsDomain.State {
-    func routeName() -> String? {
-        return nil
     }
 }
 
@@ -1002,6 +1051,18 @@ extension ProfilesDomain.State {
     }
 }
 
+extension PushNotificationChannelsDomain.State {
+    func routeName() -> String? {
+        guard let destination else { return nil }
+        switch destination {
+            case let .registeredPushers(state: state):
+                return state.routeName() ?? destination.analyticsName
+            case let .cardWall(state: state):
+                return state.routeName() ?? destination.analyticsName
+        }
+    }
+}
+
 extension ReadCardHelpDomain.State {
     func routeName() -> String? {
         switch destination {
@@ -1054,6 +1115,12 @@ extension RegisteredDevicesDomain.State {
             case .alert:
                 return destination.analyticsName
         }
+    }
+}
+
+extension RegisteredPushersDomain.State {
+    func routeName() -> String? {
+        return nil
     }
 }
 
@@ -1114,6 +1181,8 @@ extension SettingsDomain.State {
             case let .openSourceLicence(state: state):
                 return state.routeName() ?? destination.analyticsName
             case let .termsOfUse(state: state):
+                return state.routeName() ?? destination.analyticsName
+            case let .reportBarrier(state: state):
                 return state.routeName() ?? destination.analyticsName
             case let .egk(state: state):
                 return state.routeName() ?? destination.analyticsName
@@ -1335,6 +1404,16 @@ extension CodeDomain.Destination.State {
         }
     }
 }
+extension CommunicationModuleDomain.Destination.State {
+    var analyticsName: String {
+        switch self {
+            case .euRevoke:
+                return "euRevoke"
+            case .cardWall:
+                return Analytics.Screens.cardWall.name
+        }
+    }
+}
 extension ConsentDomain.Destination.State {
     var analyticsName: String {
         switch self {
@@ -1344,6 +1423,14 @@ extension ConsentDomain.Destination.State {
     }
 }
 extension CountrySelectionDomain.Destination.State {
+    var analyticsName: String {
+        switch self {
+            case .alert:
+                return Analytics.Screens.alert.name
+        }
+    }
+}
+extension CourierMapDomain.Destination.State {
     var analyticsName: String {
         switch self {
             case .alert:
@@ -1406,8 +1493,8 @@ extension EditProfileDomain.Destination.State {
                 return Analytics.Screens.alert.name
             case .auditEvents:
                 return Analytics.Screens.profile_auditEvents.name
-            case .notificationChannels:
-                return Analytics.Screens.profile_notificationChannels.name
+            case .pushNotificationChannels:
+                return Analytics.Screens.profile_pushNotificationChannels.name
             case .registeredDevices:
                 return Analytics.Screens.profile_registeredDevices.name
             case .chargeItemList:
@@ -1513,6 +1600,14 @@ extension HealthCardPasswordReadCardDomain.Destination.State {
         }
     }
 }
+extension InternalMessageThreadDomain.Destination.State {
+    var analyticsName: String {
+        switch self {
+            case .alert:
+                return Analytics.Screens.alert.name
+        }
+    }
+}
 extension MainDomain.Destination.State {
     var analyticsName: String {
         switch self {
@@ -1599,11 +1694,19 @@ extension MedicationReminderSetupDomain.Destination.State {
         }
     }
 }
+extension MessageThreadDomain.Destination.State {
+    var analyticsName: String {
+        switch self {
+            case .alert:
+                return Analytics.Screens.alert.name
+            case .courierMap:
+                return Analytics.Screens.orders_detail_courierMap.name
+        }
+    }
+}
 extension MessageThreadListDomain.Destination.State {
     var analyticsName: String {
         switch self {
-            case .orderDetail:
-                return "orderDetail"
             case .alert:
                 return Analytics.Screens.alert.name
         }
@@ -1773,6 +1876,16 @@ extension PrescriptionDetailDomain.Destination.State {
         }
     }
 }
+extension PushNotificationChannelsDomain.Destination.State {
+    var analyticsName: String {
+        switch self {
+            case .registeredPushers:
+                return Analytics.Screens.profile_registeredPushers.name
+            case .cardWall:
+                return Analytics.Screens.cardWall.name
+        }
+    }
+}
 extension ReadCardHelpDomain.Destination.State {
     var analyticsName: String {
         switch self {
@@ -1852,6 +1965,8 @@ extension SettingsDomain.Destination.State {
                 return Analytics.Screens.settings_openSourceLicence.name
             case .termsOfUse:
                 return Analytics.Screens.settings_termsOfUse.name
+            case .reportBarrier:
+                return Analytics.Screens.settings_reportBarrier.name
             case .egk:
                 return Analytics.Screens.contactInsuranceCompany.name
             case .editProfile:
@@ -1864,6 +1979,26 @@ extension SettingsDomain.Destination.State {
     }
 }
 
+extension CommunicationModuleDomain.Path.State {
+    var analyticsName: String {
+        switch self {
+            case .threadDetail:
+                return "threadDetail"
+            case .internalMessageDetail:
+                return "internalMessageDetail"
+            case .prescriptionDetail:
+                return "prescriptionDetail"
+            case .chargeItemDetail:
+                return "chargeItemDetail"
+            case .pharmacyDetail:
+                return "pharmacyDetail"
+            case .pickupCode:
+                return "pickupCode"
+            case .euAccessCode:
+                return "euAccessCode"
+        }
+    }
+}
 extension EURedeemDomain.Path.State {
     var analyticsName: String {
         switch self {

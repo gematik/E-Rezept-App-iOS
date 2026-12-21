@@ -27,6 +27,8 @@ import ConsentService
 import eRpKit
 import eRpLocalStorage
 import eRpResources
+import eRpStyleKit
+import ErxTaskRepository
 import FeatureCardWall
 import FeatureEURedeem
 import FeatureHelpers
@@ -129,8 +131,8 @@ struct EditProfileDomain {
         case alert(ErpAlertState<Alert>)
         // sourcery: AnalyticsScreen = profile_auditEvents
         case auditEvents(AuditEventsDomain)
-        // sourcery: AnalyticsScreen = profile_notificationChannels
-        case notificationChannels(NotificationChannelsDomain)
+        // sourcery: AnalyticsScreen = profile_pushNotificationChannels
+        case pushNotificationChannels(PushNotificationChannelsDomain)
         // sourcery: AnalyticsScreen = profile_registeredDevices
         case registeredDevices(RegisteredDevicesDomain)
         // sourcery: AnalyticsScreen = chargeItemList
@@ -200,10 +202,12 @@ struct EditProfileDomain {
     @Dependency(\.changeableUserSessionContainer) var changeableUserSessionContainer
     @Dependency(\.profileSecureDataWiper) var profileSecureDataWiper: ProfileSecureDataWiper
     @Dependency(\.userSessionProvider) var userSessionProvider: UserSessionProvider
+    @Dependency(\.medicationScheduleRepository) var medicationScheduleRepository: MedicationScheduleRepository
     @Dependency(\.router) var router: Routing
     @Dependency(\.pasteboardService) var pasteboardService: PasteboardService
     @Dependency(\.hapticFeedbackGenerator) var hapticFeedback
     @Dependency(\.consentService) var consentService: ConsentService
+    @Dependency(\.pushNotificationRegistrationService) var pushNotificationRegistrationService
 
     var body: some Reducer<State, Action> {
         BindingReducer()
@@ -424,7 +428,7 @@ struct EditProfileDomain {
             // be shown again and channel states would not be loaded on entry).
             @Shared(.pushNotificationRegistrations) var registrations
             let isRegistered = registrations[state.profileId.uuidString] != nil
-            state.destination = .notificationChannels(
+            state.destination = .pushNotificationChannels(
                 .init(profileId: state.profileId, isRegistered: isRegistered)
             )
             return .none
@@ -511,45 +515,85 @@ extension EditProfileDomain {
                               lastAuthenticated: nil,
                               erxTasks: [])
 
-        return
-            Just(true)
+        return deleteMedicationReminders(of: profileId)
+            .createProfileIfOnlyOneProfileIsLeft(profileDataStore: profileDataStore)
+            .setNewActiveProfileIfNecessary(profileId: profileId,
+                                            profileDataStore: profileDataStore,
+                                            userDataStore: userDataStore)
+            .flatMap { _ -> AnyPublisher<Bool, LocalStoreError> in
+                // Must run before wipeSecureData deletes the tokens the Fachdienst call needs.
+                // [REQ:gemF_PushNotification:A_27184#7] Deregister push on profile deletion
+                Future<Bool, Never> { promise in
+                    Task {
+                        await self.pushNotificationRegistrationService
+                            .deregisterAndPurgeOnProfileDeletion(profileId)
+                        promise(.success(true))
+                    }
+                }
                 .setFailureType(to: LocalStoreError.self)
-                .createProfileIfOnlyOneProfileIsLeft(profileDataStore: profileDataStore)
-                .setNewActiveProfileIfNecessary(profileId: profileId,
-                                                profileDataStore: profileDataStore,
-                                                userDataStore: userDataStore)
-                .flatMap { _ in
-                    self.profileSecureDataWiper.wipeSecureData(of: profile)
+                .eraseToAnyPublisher()
+            }
+            .flatMap { _ in
+                self.profileSecureDataWiper.wipeSecureData(of: profile)
+            }
+            .flatMap { _ -> AnyPublisher<Bool, LocalStoreError> in
+                self.profileDataStore.delete(profiles: [profile])
+            }
+            .eraseToAnyPublisher()
+            .receive(on: schedulers.main)
+            .catchToPublisher()
+    }
+
+    /// Removes any medication reminders (and cancels their already-scheduled OS notifications) that belong
+    /// to `profileId` *before* the profile itself is deleted.
+    func deleteMedicationReminders(of profileId: UUID) -> AnyPublisher<Bool, LocalStoreError> {
+        let medicationScheduleRepository = medicationScheduleRepository
+        return profileDataStore
+            .fetchProfile(by: profileId)
+            .first()
+            .flatMap { profile -> AnyPublisher<Bool, LocalStoreError> in
+                let schedules = profile?.erxTasks.compactMap(\.medicationSchedule) ?? []
+                guard !schedules.isEmpty else {
+                    return Just(true).setFailureType(to: LocalStoreError.self).eraseToAnyPublisher()
                 }
-                .flatMap { _ -> AnyPublisher<Bool, LocalStoreError> in
-                    profileDataStore.delete(profiles: [profile])
+                return Future<Bool, Never> { promise in
+                    Task {
+                        // Notification cleanup must not block profile deletion; log & continue on failure.
+                        try? await medicationScheduleRepository.delete(schedules)
+                        promise(.success(true))
+                    }
                 }
-                .receive(on: schedulers.main)
-                .catchToPublisher()
+                .setFailureType(to: LocalStoreError.self)
+                .eraseToAnyPublisher()
+            }
+            .eraseToAnyPublisher()
     }
 }
 
 extension Publisher where Failure == LocalStoreError, Output == Bool {
     func createProfileIfOnlyOneProfileIsLeft(profileDataStore: ProfileDataStore)
         -> AnyPublisher<Bool, LocalStoreError> {
-        profileDataStore
-            .listAllProfiles()
-            .first()
-            // Create a new profile, if this deletion would result in no profile available
-            .flatMap { profiles -> AnyPublisher<Bool, LocalStoreError> in
-                if profiles.count == 1 {
-                    let profile = Profile(name: L10n.onbProfileName.text,
-                                          identifier: UUID(),
-                                          insuranceId: nil,
-                                          color: .blue,
-                                          lastAuthenticated: nil,
-                                          erxTasks: [],
-                                          shouldAutoUpdateNameAtNextLogin: true)
-                    return profileDataStore.save(profiles: [profile])
+        flatMap { _ -> AnyPublisher<Bool, LocalStoreError> in
+            profileDataStore
+                .listAllProfiles()
+                .first()
+                // Create a new profile, if this deletion would result in no profile available
+                .flatMap { profiles -> AnyPublisher<Bool, LocalStoreError> in
+                    if profiles.count == 1 {
+                        let profile = Profile(name: L10n.onbProfileName.text,
+                                              identifier: UUID(),
+                                              insuranceId: nil,
+                                              color: .blue,
+                                              lastAuthenticated: nil,
+                                              erxTasks: [],
+                                              shouldAutoUpdateNameAtNextLogin: true)
+                        return profileDataStore.save(profiles: [profile])
+                    }
+                    return Just(true).setFailureType(to: LocalStoreError.self).eraseToAnyPublisher()
                 }
-                return Just(true).setFailureType(to: LocalStoreError.self).eraseToAnyPublisher()
-            }
-            .eraseToAnyPublisher()
+                .eraseToAnyPublisher()
+        }
+        .eraseToAnyPublisher()
     }
 
     func setNewActiveProfileIfNecessary(

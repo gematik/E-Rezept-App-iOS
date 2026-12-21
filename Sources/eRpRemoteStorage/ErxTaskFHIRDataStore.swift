@@ -75,30 +75,6 @@ public class ErxTaskFHIRDataStore: ErxRemoteDataStore {
         )
     }
 
-    private func collectAndCombineLatestTaskPublishers(
-        taskIds: PagedContent<[String]>,
-        profileId: UUID
-    ) -> AnyPublisher<PagedContent<[ErxTask]>, RemoteStoreError> {
-        let fhirClient = client(for: profileId)
-        let taskPublishers: [AnyPublisher<ErxTask, RemoteStoreError>] =
-            taskIds.content.map { taskId in
-                fhirClient
-                    .fetchTask(by: taskId, accessCode: nil)
-                    .first()
-                    .compactMap { $0 }
-                    .mapError { RemoteStoreError.fhirClient($0) }
-                    .eraseToAnyPublisher()
-            }
-
-        return taskPublishers
-            .combineLatest()
-            .first()
-            .map { tasks in
-                PagedContent(content: tasks, next: taskIds.next)
-            }
-            .eraseToAnyPublisher()
-    }
-
     public func delete(tasks: [ErxTask],
                        profileId: UUID) -> AnyPublisher<Bool, RemoteStoreError> {
         // swiftlint:disable:next todo
@@ -151,6 +127,14 @@ public class ErxTaskFHIRDataStore: ErxRemoteDataStore {
     public func redeem(order: ErxTaskOrder,
                        profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
         client(for: profileId).redeem(order: order)
+            .first()
+            .mapError { RemoteStoreError.fhirClient($0) }
+            .eraseToAnyPublisher()
+    }
+
+    public func sendCommunication(order: ErxTaskOrder,
+                                  profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
+        client(for: profileId).sendCommunication(order: order)
             .first()
             .mapError { RemoteStoreError.fhirClient($0) }
             .eraseToAnyPublisher()
@@ -226,26 +210,6 @@ public class ErxTaskFHIRDataStore: ErxRemoteDataStore {
             .mapError { RemoteStoreError.fhirClient($0) }
             .first()
             .flatMap { self.collectAndCombineLatestChargeItemPublishers(chargeItemIds: $0, fhirClient: fhirClient) }
-            .eraseToAnyPublisher()
-    }
-
-    private func collectAndCombineLatestChargeItemPublishers(
-        chargeItemIds: [String],
-        fhirClient: FHIRClient
-    ) -> AnyPublisher<[ErxChargeItem], RemoteStoreError> {
-        let chargeItemPublishers: [AnyPublisher<ErxChargeItem, RemoteStoreError>] =
-            chargeItemIds.map { chargeItemId in
-                fhirClient
-                    .fetchChargeItem(by: chargeItemId)
-                    .first()
-                    .compactMap { $0 }
-                    .mapError { RemoteStoreError.fhirClient($0) }
-                    .eraseToAnyPublisher()
-            }
-
-        return chargeItemPublishers
-            .combineLatest()
-            .first()
             .eraseToAnyPublisher()
     }
 
@@ -336,6 +300,52 @@ public class ErxTaskFHIRDataStore: ErxRemoteDataStore {
     public func deleteEuAccessCode(profileId: UUID) -> AnyPublisher<Bool, RemoteStoreError> {
         client(for: profileId).deleteEuAccessCode()
             .mapError { RemoteStoreError.fhirClient($0) }
+            .first()
+            .eraseToAnyPublisher()
+    }
+}
+
+extension ErxTaskFHIRDataStore {
+    private func collectAndCombineLatestTaskPublishers(
+        taskIds: PagedContent<[String]>,
+        profileId: UUID
+    ) -> AnyPublisher<PagedContent<[ErxTask]>, RemoteStoreError> {
+        let fhirClient = client(for: profileId)
+        let taskPublishers: [AnyPublisher<ErxTask, RemoteStoreError>] =
+            taskIds.content.map { taskId in
+                fhirClient
+                    .fetchTask(by: taskId, accessCode: nil)
+                    .first()
+                    .compactMap { $0 }
+                    .mapError { RemoteStoreError.fhirClient($0) }
+                    .eraseToAnyPublisher()
+            }
+
+        return taskPublishers
+            .combineLatest()
+            .first()
+            .map { tasks in
+                PagedContent(content: tasks, next: taskIds.next)
+            }
+            .eraseToAnyPublisher()
+    }
+
+    private func collectAndCombineLatestChargeItemPublishers(
+        chargeItemIds: [String],
+        fhirClient: FHIRClient
+    ) -> AnyPublisher<[ErxChargeItem], RemoteStoreError> {
+        let chargeItemPublishers: [AnyPublisher<ErxChargeItem, RemoteStoreError>] =
+            chargeItemIds.map { chargeItemId in
+                fhirClient
+                    .fetchChargeItem(by: chargeItemId)
+                    .first()
+                    .compactMap { $0 }
+                    .mapError { RemoteStoreError.fhirClient($0) }
+                    .eraseToAnyPublisher()
+            }
+
+        return chargeItemPublishers
+            .combineLatest()
             .first()
             .eraseToAnyPublisher()
     }

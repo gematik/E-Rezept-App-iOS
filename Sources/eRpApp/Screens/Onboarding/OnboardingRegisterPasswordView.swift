@@ -100,6 +100,8 @@ extension OnboardingRegisterPasswordView {
                 )
                 .padding(1)
                 .textContentType(.newPassword)
+                // work around modifier for ios 26 dark mode; could become unnecessary in future
+                .secureFieldAutofillDarkModeFix(text: $store.passwordA)
                 .accessibility(identifier: A11y.onboarding.authentication.onbAuthInpPasswordA)
 
                 Text(L10n.cpwTxtPasswordRecommendation)
@@ -139,6 +141,8 @@ extension OnboardingRegisterPasswordView {
                     )
                     .padding(1)
                     .textContentType(.newPassword)
+                    // work around modifier for ios 26 dark mode; could become unnecessary in future
+                    .secureFieldAutofillDarkModeFix(text: $store.passwordB)
                     .accessibilityLabel(L10n.cpwTxtPasswordBAccessibility)
                     .accessibility(identifier: A11y.onboarding.authentication.onbAuthInpPasswordB)
 

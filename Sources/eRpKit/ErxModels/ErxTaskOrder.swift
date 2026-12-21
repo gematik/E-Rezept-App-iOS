@@ -146,6 +146,19 @@ public struct ErxTaskOrder: Equatable, Codable {
             case text
         }
 
+        /// Splits a combined name into the `firstname` / `lastname` parts used by the V3 payload.
+        public static func nameParts(from name: String?) -> (firstname: String, lastname: String) {
+            let parts = name?
+                .split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+                .map { String($0).trimmingCharacters(in: .whitespaces) } ?? []
+
+            switch parts.count {
+            case 0: return ("", "")
+            case 1: return ("", parts[0])
+            default: return (parts[0], parts[1])
+            }
+        }
+
         // MARK: - Custom Coding
 
         private enum CodingKeys: String, CodingKey {

@@ -41,7 +41,7 @@ enum SettingsDomainError: Swift.Error, Equatable {
 }
 
 @Reducer
-struct SettingsDomain {
+struct SettingsDomain { // swiftlint:disable:this type_body_length
     @ObservableState
     struct State: Equatable {
         @Shared(.isDemoMode) var isDemoMode
@@ -76,6 +76,8 @@ struct SettingsDomain {
         case openSourceLicence(EmptyDomain)
         // sourcery: AnalyticsScreen = settings_termsOfUse
         case termsOfUse(EmptyDomain)
+        // sourcery: AnalyticsScreen = settings_reportBarrier
+        case reportBarrier(EmptyDomain)
         // sourcery: AnalyticsScreen = contactInsuranceCompany
         case egk(OrderHealthCardDomain)
         // sourcery: AnalyticsScreen = profile
@@ -112,6 +114,7 @@ struct SettingsDomain {
         case tappedDataProtection
         case tappedFOSS
         case tappedTermsOfUse
+        case tappedReportBarrier
 
         case tappedEgk
         case tappedForgotPin
@@ -227,6 +230,9 @@ struct SettingsDomain {
             return .none
         case .tappedTermsOfUse:
             state.destination = .termsOfUse(.init())
+            return .none
+        case .tappedReportBarrier:
+            state.destination = .reportBarrier(.init())
             return .none
         case .tappedEgk:
             state.destination = .egk(.init())

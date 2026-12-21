@@ -38,6 +38,14 @@ public struct EuCommunication: Identifiable, Hashable, Codable, Sendable {
     public var timestamp: Date?
     /// Indicates if the communication has been opened by the user
     public var isRead: Bool
+    /// Stores if the user marked a communication as `isArchived`.
+    public private(set) var archived: Bool?
+    /// `true` once the user marked the message as completed.
+    public var isArchived: Bool {
+        get { archived ?? false }
+        set { archived = newValue }
+    }
+
     /// related code of country (e.g. "De", "Fr")
     public var countryCode: String?
 
@@ -49,6 +57,7 @@ public struct EuCommunication: Identifiable, Hashable, Codable, Sendable {
         orderId: String? = nil,
         timestamp: Date? = nil,
         isRead: Bool = false,
+        isArchived: Bool? = nil,
         euAccessCode: EuAccessCode? = nil,
         profileId: UUID? = nil,
         countryCode: String? = nil
@@ -60,6 +69,7 @@ public struct EuCommunication: Identifiable, Hashable, Codable, Sendable {
         self.orderId = orderId
         self.timestamp = timestamp
         self.isRead = isRead
+        archived = isArchived
         self.euAccessCode = euAccessCode
         self.profileId = profileId
         self.countryCode = countryCode

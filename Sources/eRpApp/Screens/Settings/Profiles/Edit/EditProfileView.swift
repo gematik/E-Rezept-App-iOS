@@ -324,8 +324,6 @@ extension EditProfileView {
     private struct MyAreaSectionView: View {
         @Bindable var store: StoreOf<EditProfileDomain>
 
-        @Shared(.enablePushNotifications) var enablePushNotifications: Bool
-
         var body: some View {
             SectionContainer(
                 header: {
@@ -372,21 +370,18 @@ extension EditProfileView {
                             .stgBtnEditProfileEuRedeemChangeConsent)
                     }
 
-                    if enablePushNotifications {
-                        Button {
-                            store.send(.pushNotificationsTapped)
-                        } label: {
-                            Label {
-                                Text(L10n.stgBtnEditProfileNotifications)
-                            } icon: {
-                                Image(systemName: SFSymbolName.bell)
-                            }
+                    Button {
+                        store.send(.pushNotificationsTapped)
+                    } label: {
+                        Label {
+                            Text(L10n.stgBtnEditProfileNotifications)
+                        } icon: {
+                            Image(systemName: SFSymbolName.bell)
                         }
-                        .buttonStyle(.navigation)
-                        .accessibilityElement(children: .combine)
-                        .accessibility(identifier: A11y.settings.editProfile
-                            .stgBtnEditProfileSecuritySectionShowAuditEvents)
                     }
+                    .buttonStyle(.navigation)
+                    .accessibilityElement(children: .combine)
+                    .accessibility(identifier: A11y.settings.editProfile.stgBtnEditProfileNotifications)
 
                     // [REQ:gemSpec_eRp_FdV:A_19177#2,A_19185#3] Actual Button to open the audit events
                     // [REQ:BSI-eRp-ePA:O.Auth_6#2] Actual Button to open the audit events
@@ -438,11 +433,11 @@ extension EditProfileView {
             }
             .navigationDestination(
                 item: $store.scope(
-                    state: \.destination?.notificationChannels,
-                    action: \.destination.notificationChannels
+                    state: \.destination?.pushNotificationChannels,
+                    action: \.destination.pushNotificationChannels
                 )
             ) { store in
-                NotificationChannelsView(store: store)
+                PushNotificationChannelsView(store: store)
             }
             .navigationDestination(
                 item: $store.scope(state: \.destination?.registeredDevices,

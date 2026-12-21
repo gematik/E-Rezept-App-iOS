@@ -70,7 +70,7 @@ struct AppDomain {
         var pharmacy: PharmacyContainerDomain.State
         var orders: OrdersDomain.State
         var settings: SettingsDomain.State
-        var messages: MessageThreadListDomain.State
+        var messages: CommunicationModuleDomain.State
 
         var unreadMessageCount: Int {
             unreadOrderMessageCount + unreadInternalCommunicationCount
@@ -84,7 +84,7 @@ struct AppDomain {
             main: MainDomain.State,
             pharmacy: PharmacyContainerDomain.State,
             orders: OrdersDomain.State,
-            messages: MessageThreadListDomain.State,
+            messages: CommunicationModuleDomain.State,
             settings: SettingsDomain.State,
             unreadOrderMessageCount: Int,
             unreadInternalCommunicationCount: Int
@@ -111,7 +111,7 @@ struct AppDomain {
         case main(action: MainDomain.Action)
         case pharmacy(action: PharmacyContainerDomain.Action)
         case orders(action: OrdersDomain.Action)
-        case messages(action: MessageThreadListDomain.Action)
+        case messages(action: CommunicationModuleDomain.Action)
         case settings(action: SettingsDomain.Action)
     }
 
@@ -134,7 +134,7 @@ struct AppDomain {
         }
 
         Scope(state: \.messages, action: \.messages) {
-            MessageThreadListDomain()
+            CommunicationModuleDomain()
         }
 
         Scope(state: \.settings, action: \.settings) {
@@ -207,7 +207,7 @@ struct AppDomain {
                     state.pharmacy.pharmacySearch.destination = nil
                     return .none
                 case .messages:
-                    state.messages.destination = nil
+//                    state.messages.path.pop(to: state.messages.path.first?._$id)
                     return .none
                 case .orders:
                     state.orders.destination = nil
@@ -239,7 +239,7 @@ extension AppDomain {
                 pharmacySearch: PharmacySearchDomain.Dummies.stateStartView
             ),
             orders: OrdersDomain.Dummies.state,
-            messages: MessageThreadListDomain.Dummies.state,
+            messages: CommunicationModuleDomain.State(), // MessageThreadListDomain.Dummies.state,
             settings: SettingsDomain.Dummies.state,
             unreadOrderMessageCount: 0,
             unreadInternalCommunicationCount: 0

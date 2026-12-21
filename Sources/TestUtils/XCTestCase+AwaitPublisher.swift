@@ -79,6 +79,56 @@ extension XCTestCase {
 
         return try unwrappedResult.get()
     }
+
+    /// Async variant of `awaitPublisher(_:timeout:file:line:subscribeScheduler:receivingScheduler:)`.
+    ///
+    /// Synchronous XCTestExpectation-based waiting (as used by the non-async overload above) is not safe to
+    /// call from an `async` test method, so this variant waits using a checked continuation instead.
+    ///
+    /// Pinned to `@MainActor` so callers that are themselves `@MainActor` (e.g. Core Data-backed test
+    /// classes that need every operation to stay on the main thread) don't hop off it for the duration of
+    /// this call.
+    @MainActor
+    public func awaitPublisher<T: Publisher>(
+        _ publisher: T,
+        timeout: TimeInterval = 2.0,
+        file: StaticString = #file,
+        line: UInt = #line,
+        subscribeScheduler: AnySchedulerOf<DispatchQueue> = .immediate,
+        receivingScheduler: AnySchedulerOf<DispatchQueue> = .immediate
+    ) async throws -> T.Output {
+        let box = AwaitPublisherResultBox<T.Output>()
+
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            box.continuation = continuation
+
+            box.cancellable = publisher
+                .subscribe(on: subscribeScheduler)
+                .receive(on: receivingScheduler)
+                .sink(receiveCompletion: { completion in
+                    if case let .failure(error) = completion {
+                        box.result = .failure(error)
+                    }
+                    box.resumeOnce()
+                }, receiveValue: { value in
+                    box.result = .success(value)
+                })
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                box.resumeOnce()
+            }
+        }
+        box.cancellable?.cancel()
+
+        let unwrappedResult = try XCTUnwrap(
+            box.result,
+            "Awaited publisher did not produce any output",
+            file: file,
+            line: line
+        )
+
+        return try unwrappedResult.get()
+    }
 }
 
 extension Publisher {
@@ -90,5 +140,23 @@ extension Publisher {
             .collect(count)
             .first()
             .eraseToAnyPublisher()
+    }
+}
+
+/// Helper box for the async `awaitPublisher` overload above. Top-level (rather than nested in the
+/// generic function) because Swift does not allow nested types inside generic functions.
+private final class AwaitPublisherResultBox<Output>: @unchecked Sendable {
+    var result: Result<Output, Error>?
+    var cancellable: AnyCancellable?
+    var continuation: CheckedContinuation<Void, Never>?
+    private let lock = NSLock()
+
+    func resumeOnce() {
+        lock.lock()
+        defer { lock.unlock() }
+        if let continuation {
+            self.continuation = nil
+            continuation.resume()
+        }
     }
 }

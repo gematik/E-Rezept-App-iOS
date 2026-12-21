@@ -96,7 +96,7 @@ final class AppStartDomainTests: XCTestCase {
                         )
                     ),
                     orders: OrdersDomain.State(communicationMessage: Shared(value: [])),
-                    messages: MessageThreadListDomain.State(),
+                    messages: CommunicationModuleDomain.State(),
                     settings: SettingsDomain.State(),
                     unreadOrderMessageCount: 0,
                     unreadInternalCommunicationCount: 0
@@ -129,7 +129,7 @@ final class AppStartDomainTests: XCTestCase {
                         )
                     ),
                     orders: OrdersDomain.State(communicationMessage: Shared(value: [])),
-                    messages: MessageThreadListDomain.State(),
+                    messages: CommunicationModuleDomain.State(),
                     settings: .init(),
                     unreadOrderMessageCount: 0,
                     unreadInternalCommunicationCount: 0

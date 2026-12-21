@@ -64,5 +64,17 @@
         "text": "**🏥 Uitgebreidere apotheekgegevens** \nApotheken kunnen nu diensten toevoegen, zoals vaccinaties, en voorzieningen ter plaatse, zoals een drempelvrije toegang. Apotheken kunnen op basis van deze nieuwe informatie worden gefilterd. \n \n **✨ Verbeterde apotheekzoekfunctie** \n Recent bezochte apotheken en favoriete apotheken worden nu duidelijker van elkaar gescheiden. De filters zijn verbeterd. \n \n **✅ Health ID voor personen met een alternatieve verzekering** \nPersonen die niet gedekt zijn door een wettelijke of particuliere ziektekostenverzekering kunnen nu ook inloggen met hun Health ID. \n \n **♿ Toegankelijkheid** \n De filters hebben nu een hoger contrast en hun status is gemakkelijker te herkennen. De toegankelijkheidsverklaring is bijgewerkt en uitgebreid met een sectie waarin de wijzigingsgeschiedenis wordt gedocumenteerd. Sommige knoppen zijn aangepast voor een betere zichtbaarheid.",
         "timestamp": "2026-04-14T08:00:00.000Z",
         "version": "1.37.0"
+    },
+    {
+        "id": "13",
+        "text": "**✅ T-recepten beschikbaar**\nT-recepten kunnen nu correct worden ontvangen en weergegeven. T-recepten worden gebruikt voor bepaalde geneesmiddelen met speciale veiligheidseisen.\n\n**⚙️ Instellingen opgeschoond**\nDe profielinstellingen zijn herzien en duidelijker gemaakt.\n\n**🔐 Inlogproces verbeterd**\nRegistreren via de verzekeringsapp gaat nu sneller.\n\n**🛡 Tracking verwijderd**\nWe hebben de trackingtool uit de app verwijderd. Er worden geen gebruiksgegevens van de app meer verzameld.\n\n**♿ Betere toegankelijkheid**\nTeksten met toelichtende aantekeningen kunnen nu volledig worden gelezen, zelfs met een vergroot lettertype.",
+        "timestamp": "2026-07-20T08:00:00.000Z",
+        "version": "1.38.0"
+    },
+    {
+        "id": "14",
+        "text": "**🗞️ Pushmeldingen beschikbaar**\nJe kunt nu pushmeldingen ontvangen voor verschillende gebeurtenissen. Denk hierbij aan nieuwe e-recepten, statuswijzigingen van ingewisselde e-recepten of berichten van de apotheek.\n\n**♿ Meld belemmeringen**\nToegankelijkheidsbelemmeringen en -problemen kunnen nu rechtstreeks via de app worden gemeld. Onder 'Instellingen' → 'Contact' → 'Een belemmering melden' vindt u instructies over hoe u een probleem kunt melden en kunt u vervolgens een standaard e-mail naar ons app-team sturen.\n\n**🔑 Gezondheids-ID is nu de voorkeursmethode om in te loggen**\nVanaf deze versie is inloggen met gID de voorkeursmethode.\n\n**📱 iOS 17 wordt in een toekomstige versie niet meer ondersteund**\nDit is een van de laatste versies die iOS 17 ondersteunt. Update uw apparaat naar iOS 18 of hoger om de app te blijven gebruiken.",
+        "timestamp": "2026-09-21T08:00:00.000Z",
+        "version": "1.39.0"
     }
 ]

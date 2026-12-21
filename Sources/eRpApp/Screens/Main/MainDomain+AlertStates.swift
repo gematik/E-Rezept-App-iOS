@@ -107,6 +107,34 @@ extension MainDomain {
                 message: L10n.erxTxtForcedUpdateAlertDescription
             )
         }
+
+        static let pushNotificationConsentAlert = ErpAlertState<Destination.Alert>(
+            title: L10n.mainTxtPushNotificationsConsentTitle,
+            actions: {
+                ButtonState(role: .cancel, action: .pushNotificationDecline) {
+                    .init(L10n.mainBtnPushNotificationsConsentNo)
+                }
+                ButtonState(action: .pushNotificationConfirmEnable) {
+                    .init(L10n.mainBtnPushNotificationsConsentYes)
+                }
+            },
+            message: L10n.mainTxtPushNotificationsConsentMessage
+        )
+
+        /// Shown when the user already denied notifications at the OS level and must enable them via
+        /// the system settings instead (mirrors `PushNotificationChannelsDomain.settingsAlert`).
+        static let pushNotificationSettingsAlert = ErpAlertState<Destination.Alert>(
+            title: L10n.mainTxtPushNotificationsSettingsTitle,
+            actions: {
+                ButtonState(role: .cancel, action: .pushNotificationDecline) {
+                    .init(L10n.mainBtnPushNotificationsConsentNo)
+                }
+                ButtonState(action: .pushNotificationOpenSettings) {
+                    .init(L10n.mainBtnPushNotificationsSettingsOpen)
+                }
+            },
+            message: L10n.mainTxtPushNotificationsSettingsMessage
+        )
     }
 
     enum ToastStates {

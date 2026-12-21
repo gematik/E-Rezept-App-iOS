@@ -263,6 +263,7 @@ settings:
     - stg_btn_edit_profile_security_section_show_audit_events
     - stg_txt_edit_profile_security_show_tokens_hint
     - stg_txt_edit_profile_my_area_title
+    - stg_btn_edit_profile_notifications
   newProfile:
     - stg_txt_new_profile_bg_color_title
     - stg_txt_new_profile_bg_color_picker
@@ -288,6 +289,18 @@ settings:
     - stg_btn_audit_events_bottom_banner
   notificationChannels:
     - stg_txt_notification_channels_description
+    - stg_btn_notification_channels_registered_pushers
+    - stg_txt_notification_channels_bottom_banner_message
+    - stg_btn_notification_channels_bottom_banner
+    - stg_tog_notification_channel_new_prescription
+    - stg_tog_notification_channel_new_message
+    - stg_tog_notification_channel_status_change
+    - stg_tog_notification_channel_new_pharmacy_invoice
+    - stg_tog_notification_channel_external_access
+  registeredPushers:
+    - stg_con_registered_pushers_list
+    - stg_con_registered_pushers_row
+    - stg_btn_registered_pushers_delete
   legalNotice:
     - stg_lno_txt_header_legal_info
     - stg_lno_txt_legal_notice
@@ -304,6 +317,7 @@ settings:
     - stg_con_hotline_contact
     - stg_con_txt_footnote
     - stg_con_txt_mail
+    - stg_con_btn_accessibility_issues
     - stg_con_txt_survey
     - stg_con_txt_diga_survey
     - stg_con_btn_organ_donor

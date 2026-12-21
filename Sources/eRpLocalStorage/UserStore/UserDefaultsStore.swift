@@ -172,6 +172,20 @@ public class UserDefaultsStore: UserDataStore {
         userDefaults.readInternalCommunications.append(messageId)
     }
 
+    public var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        userDefaults.publisher(for: \UserDefaults.archivedInternalCommunications).eraseToAnyPublisher()
+    }
+
+    public func setInternalCommunication(messageId: String, isArchived: Bool) {
+        var archived = Set(userDefaults.archivedInternalCommunications)
+        if isArchived {
+            archived.insert(messageId)
+        } else {
+            archived.remove(messageId)
+        }
+        userDefaults.archivedInternalCommunications = Array(archived).sorted()
+    }
+
     public var hideWelcomeMessage: AnyPublisher<Bool, Never> {
         userDefaults.publisher(for: \UserDefaults.hideWelcomeMessage).eraseToAnyPublisher()
     }
@@ -216,6 +230,8 @@ extension String {
     public static let kAppStartCounter = "kAppStartCounter"
     ///
     public static let kHasReadInternalCommunications = "kHasReadInternalCommunications"
+    ///
+    public static let kArchivedInternalCommunications = "kArchivedInternalCommunications"
     ///
     public static let kOnboardingDate = "kOnboardingDate"
     ///
@@ -303,6 +319,17 @@ extension UserDefaults {
             return readIds
         }
         set { set(newValue, forKey: .kHasReadInternalCommunications) }
+    }
+
+    /// Store for all internal messages (Id) the user marked as completed
+    @objc public var archivedInternalCommunications: [String] {
+        get {
+            guard let archivedIds = stringArray(forKey: .kArchivedInternalCommunications) else {
+                return []
+            }
+            return archivedIds
+        }
+        set { set(newValue, forKey: .kArchivedInternalCommunications) }
     }
 
     /// Store for the date when the onboarding finished

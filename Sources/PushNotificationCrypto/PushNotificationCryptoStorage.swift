@@ -28,7 +28,7 @@ import Security
 @DependencyClient
 public struct PushNotificationCryptoStorage: Sendable {
     /// Stores a key generation for a given key identifier.
-    /// [REQ:gemF_PushNotification:A_27177] Persists shared-secret/AES-key for decryption and re-derivation
+    /// [REQ:gemF_PushNotification:A_27177#3] Persists shared-secret/AES-key for decryption and re-derivation
     public var storeKeyGeneration: @Sendable (_ keyIdentifier: String, _ generation: KeyGeneration) throws -> Void
 
     /// Loads the most recent key generation for a given key identifier
@@ -42,7 +42,7 @@ public struct PushNotificationCryptoStorage: Sendable {
     public var loadAllKeyGenerations: @Sendable (_ keyIdentifier: String) throws -> [KeyGeneration]
 
     /// Deletes key generations for a given key identifier whose yearMonth is in the provided set.
-    /// [REQ:gemF_PushNotification:A_27180] Deletes secrets/keys older than two months relative to newest
+    /// [REQ:gemF_PushNotification:A_27180#2] Deletes secrets/keys older than two months relative to newest
     public var deleteKeyGenerations: @Sendable (_ keyIdentifier: String, _ yearMonths: [String]) throws -> Void
 }
 

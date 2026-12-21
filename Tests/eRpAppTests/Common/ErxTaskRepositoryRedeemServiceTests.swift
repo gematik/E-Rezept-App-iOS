@@ -47,7 +47,7 @@ final class ErxTaskRepositoryRedeemServiceTests: XCTestCase {
     lazy var order2 = OrderRequest(
         redeemType: .shipment,
         flowType: "160",
-        phone: "1234567",
+        phone: "+491234567",
         taskID: "task_id_2",
         accessCode: "access_code_2",
         telematikId: "telematik_id_2"
@@ -55,25 +55,22 @@ final class ErxTaskRepositoryRedeemServiceTests: XCTestCase {
     lazy var order3 = OrderRequest(
         redeemType: .delivery,
         flowType: "160",
-        phone: "1234567",
+        phone: "+491234567",
         taskID: "task_id_3",
         accessCode: "access_code_3",
         telematikId: "telematik_id_3"
     )
 
-    func testRedeemResponses_Success() {
+    func testRedeemResponses_Success() async {
         let sut = ErxTaskRepositoryRedeemService(
             loginHandler: loginHandlerMock(authenticated: true)
         )
 
         var receivedResponse: IdentifiedArrayOf<OrderResponse> = []
-        withDependencies { dependencies in
-            dependencies.erxTaskRepository.redeem = { erxTaskOrder in
-                erxTaskOrder
-            }
-            dependencies.erxTaskRepository.loadRemoteAllTasks = { _, _ in
-                []
-            }
+        await withDependencies { dependencies in
+            dependencies.schedulers = .immediate
+            dependencies.erxTaskRepository.redeem = { erxTaskOrder in erxTaskOrder }
+            dependencies.erxTaskRepository.loadRemoteAllTasks = { _, _ in [] }
         } operation: {
             sut.redeem([order1, order2, order3], profileId: UUID())
                 .testWait(failure: { error in
@@ -83,7 +80,7 @@ final class ErxTaskRepositoryRedeemServiceTests: XCTestCase {
                     receivedResponse = orderResponses
                 })
 
-            expect(receivedResponse.count).toEventually(equal(3))
+            await expect(receivedResponse.count).toEventually(equal(3))
 
             expect(receivedResponse.inProgress).to(beFalse())
             expect(receivedResponse.areFailing).to(beFalse())
@@ -185,19 +182,16 @@ final class ErxTaskRepositoryRedeemServiceTests: XCTestCase {
         expect(callsCount.withValue { $0 }).to(equal(0))
     }
 
-    func testRedeemResponses_All_Fail() {
+    func testRedeemResponses_All_Fail() async {
         let sut = ErxTaskRepositoryRedeemService(
             loginHandler: loginHandlerMock(authenticated: true)
         )
 
         var receivedResponse: IdentifiedArrayOf<OrderResponse> = []
         withDependencies { dependencies in
-            dependencies.erxTaskRepository.redeem = { _ in
-                throw ErxRepositoryError.remote(.notImplemented)
-            }
-            dependencies.erxTaskRepository.loadRemoteAllTasks = { _, _ in
-                []
-            }
+            dependencies.schedulers = .immediate
+            dependencies.erxTaskRepository.redeem = { _ in throw ErxRepositoryError.remote(.notImplemented) }
+            dependencies.erxTaskRepository.loadRemoteAllTasks = { _, _ in [] }
         } operation: {
             sut.redeem([order1, order2, order3], profileId: UUID())
                 .testWait(failure: { error in
@@ -208,7 +202,7 @@ final class ErxTaskRepositoryRedeemServiceTests: XCTestCase {
                 })
         }
 
-        expect(receivedResponse.count).toEventually(equal(3))
+        await expect(receivedResponse.count).toEventually(equal(3))
         expect(receivedResponse.inProgress).to(beFalse())
         expect(receivedResponse.areFailing).to(beTrue())
         expect(receivedResponse.areSuccessful).to(beFalse())

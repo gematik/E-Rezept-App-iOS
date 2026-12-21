@@ -32,9 +32,12 @@ public struct Order: Identifiable, Equatable {
         orderId
     }
 
-    let communications: IdentifiedArrayOf<ErxTask.Communication>
+    var communications: IdentifiedArrayOf<ErxTask.Communication>
     let chargeItems: IdentifiedArrayOf<ErxChargeItem>
     let pharmacy: PharmacyLocation?
+    /// The tasks related to this order's communications, loaded upfront by the repository so
+    /// `timelineEntries` can compute their chips right away instead of lazily on the detail screen.
+    let erxTasks: [ErxTask]
     let lastUpdated: String
     let tasksCount: Int
     let timelineEntries: [TimelineEntry]
@@ -43,42 +46,53 @@ public struct Order: Identifiable, Equatable {
         orderId: String,
         communications: IdentifiedArrayOf<ErxTask.Communication>,
         chargeItems: IdentifiedArrayOf<ErxChargeItem>,
-        pharmacy: PharmacyLocation? = nil
+        pharmacy: PharmacyLocation? = nil,
+        erxTasks: [ErxTask] = []
     ) {
         self.orderId = orderId
         self.communications = communications
         self.chargeItems = chargeItems
         self.pharmacy = pharmacy
+        self.erxTasks = erxTasks
         let communicationTimestamp = communications.max { $0.timestamp < $1.timestamp }?.timestamp ?? ""
         if let chargeItemTimestamp = chargeItems.max(by: { $0.enteredDate ?? "" < $1.enteredDate ?? "" })?.enteredDate {
             lastUpdated = [communicationTimestamp, chargeItemTimestamp].max(by: <) ?? ""
         } else {
             lastUpdated = communicationTimestamp
         }
+        // Communications, not `erxTasks`, remain the source of truth for the count shown in the
+        // list row's chip: a task can still be referenced here after it was deleted locally.
         tasksCount = Set(communications.map(\.taskId)).count
         timelineEntries = {
             let displayedCommunications = IdentifiedArray(uniqueElements: communications.filterUnique())
-            var timelineEntries: [TimelineEntry] = displayedCommunications.compactMap { communication in
-                switch communication.profile {
-                case .dispReq:
-                    return .dispReq(communication, pharmacy: pharmacy, chipTexts: [])
-                case .reply:
-                    return .reply(communication, chipTexts: [])
-                default:
-                    return nil
-                }
+            var timelineEntries: [TimelineEntry] = displayedCommunications.flatMap { communication in
+                TimelineEntry.entries(from: communication, pharmacy: pharmacy, tasks: erxTasks)
             }
-            timelineEntries.append(contentsOf: chargeItems.map { TimelineEntry.chargeItem($0) })
-            return timelineEntries.sorted { $0.lastUpdated > $1.lastUpdated }
+            timelineEntries.append(contentsOf: chargeItems.map(TimelineEntry.init(from:)))
+
+            return timelineEntries
+                .sorted { ($0.lastUpdated != $1.lastUpdated) ? $0.lastUpdated > $1.lastUpdated : $0.id > $1.id }
         }()
     }
 
     var latestMessage: String {
-        timelineEntries.first?.text ?? ""
+        timelineEntries.first?.text3 ?? ""
     }
 
     var hasUnreadEntries: Bool {
         communications.contains { !$0.isRead } || chargeItems.contains { !$0.isRead }
+    }
+
+    /// `true` once the user marked this order as completed.
+    var isArchived: Bool {
+        !communications.isEmpty && communications.allSatisfy(\.isArchived)
+    }
+
+    /// Marks every communication of this order as archived or open.
+    mutating func setArchived(_ isArchived: Bool) {
+        for id in communications.ids {
+            communications[id: id]?.isArchived = isArchived
+        }
     }
 }
 
@@ -125,12 +139,14 @@ extension Order {
         communications: IdentifiedArrayOf<ErxTask.Communication>,
         chargeItems: IdentifiedArrayOf<ErxChargeItem>,
         pharmacy: PharmacyLocation? = nil,
+        erxTasks: [ErxTask] = [],
         timelineEntries: [TimelineEntry] = []
     ) {
         self.orderId = orderId
         self.communications = communications
         self.chargeItems = chargeItems
         self.pharmacy = pharmacy
+        self.erxTasks = erxTasks
         let communicationTimestamp = communications.max { $0.timestamp < $1.timestamp }?.timestamp ?? ""
         if let chargeItemTimestamp = chargeItems.max(by: { $0.enteredDate ?? "" < $1.enteredDate ?? "" })?
             .enteredDate {

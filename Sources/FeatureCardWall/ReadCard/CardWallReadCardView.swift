@@ -135,7 +135,7 @@ public struct CardWallReadCardView: View {
                 }
                 Image(asset: Asset.CardReader.cardReadPosition1)
                     .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .scaledToFit()
                     .padding(.top, 50)
                     .padding(.trailing, 35)
                     .accessibilityLabel(L10n.cdwTxtRcImageLabel)

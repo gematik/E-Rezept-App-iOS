@@ -140,6 +140,6 @@ final class AppDomainTests: XCTestCase {
         )
 
         static let ordersDomainState = OrdersDomain.State(communicationMessage: Shared(value: []))
-        static let messageThreadListDomainState = MessageThreadListDomain.State()
+        static let messageThreadListDomainState = CommunicationModuleDomain.State()
     }
 }

@@ -53,7 +53,7 @@ struct ReadCardHelpVideoView: View {
 
                 Image(asset: Asset.CardReader.cardReadVideo)
                     .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .scaledToFit()
                     .onTapGesture {
                         guard let helpvideo = URL(string: L10n.cdwBtnRcHelpUrl.text),
                               UIApplication.shared.canOpenURL(helpvideo) else {

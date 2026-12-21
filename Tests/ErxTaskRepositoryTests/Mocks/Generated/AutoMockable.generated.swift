@@ -687,6 +687,28 @@ public class ErxRemoteDataStoreMock: ErxRemoteDataStore {
         }
     }
 
+    //MARK: - sendCommunication
+
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount = 0
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCalled: Bool {
+        return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount > 0
+    }
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedArguments: (order: ErxTaskOrder, profileId: UUID)?
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedInvocations: [(order: ErxTaskOrder, profileId: UUID)] = []
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReturnValue: AnyPublisher<ErxTaskOrder, RemoteStoreError>!
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure: ((ErxTaskOrder, UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError>)?
+
+    public func sendCommunication(order: ErxTaskOrder, profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount += 1
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedArguments = (order: order, profileId: profileId)
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedInvocations.append((order: order, profileId: profileId))
+        if let sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure = sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure {
+            return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure(order, profileId)
+        } else {
+            return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReturnValue
+        }
+    }
+
     //MARK: - listAllCommunications
 
     public var listAllCommunicationsAfterReferenceDateStringForProfileErxTaskCommunicationProfileProfileIdUUIDAnyPublisherErxTaskCommunicationRemoteStoreErrorCallsCount = 0

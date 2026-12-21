@@ -107,6 +107,12 @@ extension ErxTaskRepository: DependencyKey {
             return try await Self.demoMode.redeem(order)
         }
         return try await Self.defaultImplementation.redeem(order)
+    } sendCommunication: { order in
+        @Shared(.isDemoMode) var isDemoMode
+        if isDemoMode {
+            return try await Self.demoMode.sendCommunication(order)
+        }
+        return try await Self.defaultImplementation.sendCommunication(order)
     } loadLocalCommunications: { profile in
         @Shared(.isDemoMode) var isDemoMode
         if isDemoMode {
@@ -381,6 +387,13 @@ extension ErxTaskRepository {
             @Shared(.selectedProfileId) var selectedProfileId: UUID
             do {
                 return try await cloud.redeem(order: order, profileId: selectedProfileId).async()
+            } catch let error as RemoteStoreError {
+                throw ErxRepositoryError.remote(error)
+            }
+        } sendCommunication: { order in
+            @Shared(.selectedProfileId) var selectedProfileId: UUID
+            do {
+                return try await cloud.sendCommunication(order: order, profileId: selectedProfileId).async()
             } catch let error as RemoteStoreError {
                 throw ErxRepositoryError.remote(error)
             }
@@ -785,6 +798,7 @@ extension EuRedeemService: DependencyKey {
                         EuCommunication(
                             eventType: .refreshedAccessCode,
                             orderId: localEuCommunications.first?.orderId ?? UUID().uuidString,
+                            timestamp: grantedEuAccessCode?.createdAt ?? Date(),
                             euAccessCode: grantedEuAccessCode,
                             countryCode: countryCode
                         )
@@ -794,6 +808,7 @@ extension EuRedeemService: DependencyKey {
                         EuCommunication(
                             eventType: .createdAccessCode,
                             orderId: UUID().uuidString,
+                            timestamp: grantedEuAccessCode?.createdAt ?? Date(),
                             euAccessCode: grantedEuAccessCode,
                             countryCode: countryCode
                         )
@@ -1589,6 +1604,41 @@ extension InternalCommunicationClient: DependencyKey {
 
         return Self.live(userDataStore: userDataStore)
     }()
+}
+
+// MARK: - UserNotificationAuthorization
+
+import UserNotifications
+
+/// Thin seam over the app-wide `UNUserNotificationCenter` notification-*authorization* surface.
+///
+/// iOS exposes a single OS-level notification grant that covers **both** local notifications (medication
+/// reminders) and remote push. Modeling it in one place gives `APNSRegistrationService` and
+/// `NotificationScheduler` a single source of truth for the shared grant (previously the `.denied` and
+/// `.authorized` checks were split across the two) and makes their live logic testable — the scheduling
+/// surface (`add` / pending requests) stays with `NotificationScheduler`.
+@DependencyClient
+struct UserNotificationAuthorization {
+    /// The current app-wide notification authorization status.
+    var status: @Sendable () async -> UNAuthorizationStatus = { .notDetermined }
+    /// Requests notification authorization from the user; returns whether it was granted.
+    var request: @Sendable (_ options: UNAuthorizationOptions) async throws -> Bool
+}
+
+extension UserNotificationAuthorization: DependencyKey {
+    static let liveValue = Self(
+        status: { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus },
+        request: { try await UNUserNotificationCenter.current().requestAuthorization(options: $0) }
+    )
+
+    static let testValue = Self()
+}
+
+extension DependencyValues {
+    var userNotificationAuthorization: UserNotificationAuthorization {
+        get { self[UserNotificationAuthorization.self] }
+        set { self[UserNotificationAuthorization.self] = newValue }
+    }
 }
 
 // swiftlint:enable file_length

@@ -42,7 +42,9 @@ public struct UIDateFormatter {
         return formatter
     }()
 
-    private var relativeDateFormatter: DateFormatter = {
+    /// Formats a date without its time, substituting "today" or "yesterday" where applicable, e.g.
+    /// "yesterday" or "2 Jan 2024".
+    public var relativeDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale.current
         formatter.dateStyle = .medium
@@ -51,7 +53,8 @@ public struct UIDateFormatter {
         return formatter
     }()
 
-    private var relativeTimeFormatter: RelativeDateTimeFormatter = {
+    /// Formats the distance between two dates in words, e.g. "yesterday" or "2 hours ago".
+    public var relativeTimeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.dateTimeStyle = .named
         formatter.formattingContext = .beginningOfSentence
@@ -67,7 +70,9 @@ public struct UIDateFormatter {
         return formatter
     }()
 
-    private var relativeDateAndTimeFormatter: DateFormatter = {
+    /// Formats a date with its time, substituting "today" or "yesterday" where applicable, e.g.
+    /// "today at 3:00 PM".
+    public var relativeDateAndTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale.current
         formatter.dateStyle = .medium

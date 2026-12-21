@@ -89,12 +89,12 @@ struct PushNotificationCryptoDecryptionTests {
 
         try withMockedStorage(storedGenerations: storedGenerations, counts: counts) {
             @Dependency(\.pushNotificationCrypto) var crypto
-            try crypto.initializeKeyChain(specISS, "2023-09", keyId)
+            try crypto.initializeKeyGeneration(specISS, "2023-09", keyId)
             let decrypted = try crypto.decrypt(ciphertext, "2023-09", keyId)
             #expect(decrypted == payload)
         }
 
-        // initializeKeyChain stores 1 generation (for 2023-09, derived from ISS + "2023-09")
+        // initializeKeyGeneration stores 1 generation (for 2023-09, derived from ISS + "2023-09")
         #expect(counts.store.value == 1)
         // decrypt calls loadKeyGeneration once
         #expect(counts.load.value == 1)
@@ -123,12 +123,12 @@ struct PushNotificationCryptoDecryptionTests {
 
         try withMockedStorage(storedGenerations: storedGenerations, counts: counts) {
             @Dependency(\.pushNotificationCrypto) var crypto
-            try crypto.initializeKeyChain(specISS, "2023-09", keyId)
+            try crypto.initializeKeyGeneration(specISS, "2023-09", keyId)
             let decrypted = try crypto.decrypt(ciphertext, "2023-11", keyId)
             #expect(decrypted == payload)
         }
 
-        // initializeKeyChain stores 1 (2023-09), decrypt advancing 09→10→11 stores 2
+        // initializeKeyGeneration stores 1 (2023-09), decrypt advancing 09→10→11 stores 2
         #expect(counts.store.value == 3)
         // decrypt calls loadKeyGeneration once
         #expect(counts.load.value == 1)

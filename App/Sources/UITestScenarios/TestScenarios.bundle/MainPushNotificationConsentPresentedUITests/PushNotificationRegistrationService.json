@@ -1,0 +1,52 @@
+{
+    "hasPresentedConsentAlertRecordings":
+    {
+        "type": "repeated",
+        "payload": true
+    },
+    "markConsentAlertPresentedRecordings":
+    {
+        "type": "succeed"
+    },
+    "registerAndSubscribeAllChannelsRecordings":
+    {
+        "type": "repeated",
+        "payload": "registeredAndSubscribed"
+    },
+    "configureChannelRecordings":
+    {
+        "type": "succeed"
+    },
+    "registeredPushkeyRecordings":
+    {
+        "type": "repeated",
+        "payload": "pk-this-device"
+    },
+    "listPushersRecordings":
+    {
+        "type": "repeated",
+        "payload":
+        [
+            {
+                "appId": "de.gematik.erp4ios.eRezept.apns",
+                "pushkey": "pk-this-device",
+                "appDisplayName": "E-Rezept",
+                "deviceDisplayName": "Blob's iPhone 15 Pro"
+            },
+            {
+                "appId": "de.gematik.erp4ios.eRezept.apns",
+                "pushkey": "pk-ipad",
+                "appDisplayName": "E-Rezept",
+                "deviceDisplayName": "Mr. Dummy's iPad Air"
+            }
+        ]
+    },
+    "deletePusherRecordings":
+    {
+        "type": "succeed"
+    },
+    "reconcileAllPushkeysIfNeededRecordings":
+    {
+        "type": "succeed"
+    }
+}

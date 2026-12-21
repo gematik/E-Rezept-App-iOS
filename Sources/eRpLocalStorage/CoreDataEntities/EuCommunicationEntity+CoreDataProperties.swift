@@ -29,6 +29,7 @@ extension EuCommunicationEntity {
     }
 
     @NSManaged public var isRead: Bool
+    @NSManaged public var isArchived: Bool
     @NSManaged public var identifier: UUID?
     @NSManaged public var taskId: String?
     @NSManaged public var orderId: String?

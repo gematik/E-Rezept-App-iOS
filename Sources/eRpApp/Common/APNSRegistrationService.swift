@@ -46,8 +46,8 @@ extension Notification.Name {
 struct APNSRegistrationService {
     /// Requests notification authorization and, if granted, registers for remote notifications and
     /// resolves with the APNs device token. Throws `APNSRegistrationError` on denial or failure.
-    /// [REQ:gemF_PushNotification:A_27183] Asks the user to consent to receiving push notifications
-    /// [REQ:gemF_PushNotification:A_27173] Obtains the pushkey (APNs device token) from the push provider
+    /// [REQ:gemF_PushNotification:A_27183#4] Asks the user to consent to receiving push notifications
+    /// [REQ:gemF_PushNotification:A_27173#1] Obtains the pushkey (APNs device token) from the push provider
     var requestAuthorizationAndRegister: @Sendable () async throws -> Data
     /// `true` if the user previously denied notification authorization at the OS level (the app can no
     /// longer re-prompt and must direct the user to the system settings instead).
@@ -67,13 +67,14 @@ enum APNSRegistrationError: Error, Equatable {
 extension APNSRegistrationService: DependencyKey {
     static let liveValue = Self(
         requestAuthorizationAndRegister: {
-            let center = UNUserNotificationCenter.current()
-            let granted = try await center.requestAuthorization(options: [.alert, .badge, .sound])
+            @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
+            let granted = try await userNotificationAuthorization.request([.alert, .badge, .sound])
             guard granted else { throw APNSRegistrationError.permissionDenied }
             return try await registerAndAwaitToken()
         },
         isAuthorizationDenied: {
-            await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+            @Dependency(\.userNotificationAuthorization) var userNotificationAuthorization
+            return await userNotificationAuthorization.status() == .denied
         }
     )
 

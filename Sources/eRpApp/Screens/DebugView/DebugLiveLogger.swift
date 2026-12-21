@@ -20,6 +20,8 @@
 // For additional notes and disclaimer from gematik and in case of changes by gematik find details in the "Readme" file.
 //
 
+// swiftlint:disable file_length
+
 import Combine
 import Foundation
 import HTTPClient
@@ -87,21 +89,76 @@ class DebugLiveLogger {
 
     private init() {}
 
+    /// Names of headers whose values must never be retained in clear text in the debug log store.
+    private static let sensitiveHeaderNames: Set<String> = [
+        "authorization",
+        "x-api-key",
+        "cookie",
+        "set-cookie",
+    ]
+
+    private static let maskedHeaderValue = "<secret value>"
+
+    private static func isSensitiveHeader(named name: String) -> Bool {
+        sensitiveHeaderNames.contains(name.lowercased())
+    }
+
+    private static func maskedRequest(from request: URLRequest) -> URLRequest {
+        var maskedRequest = request
+        guard let headerNames = maskedRequest.allHTTPHeaderFields?.keys else { return maskedRequest }
+        for key in headerNames where isSensitiveHeader(named: key) {
+            maskedRequest.setValue(maskedHeaderValue, forHTTPHeaderField: key)
+        }
+        return maskedRequest
+    }
+
+    private static func maskedResponse(from response: HTTPResponse?) -> HTTPResponse? {
+        guard let response else { return nil }
+
+        var maskedFields: [String: String] = [:]
+        var didMaskAnyHeader = false
+        for (key, value) in response.response.allHeaderFields {
+            guard let stringKey = key as? String else { continue }
+            if isSensitiveHeader(named: stringKey) {
+                maskedFields[stringKey] = maskedHeaderValue
+                didMaskAnyHeader = true
+            } else {
+                maskedFields[stringKey] = value as? String ?? String(describing: value)
+            }
+        }
+
+        // `HTTPURLResponse` header fields are immutable, so a masked copy must be reconstructed from scratch.
+        guard didMaskAnyHeader,
+              let url = response.response.url,
+              let maskedHTTPURLResponse = HTTPURLResponse(
+                  url: url,
+                  statusCode: response.response.statusCode,
+                  httpVersion: nil,
+                  headerFields: maskedFields
+              ) else {
+            return response
+        }
+        return (data: response.data, response: maskedHTTPURLResponse, status: response.status)
+    }
+
     func log(request: URLRequest, sentAt: Date, response: HTTPResponse?, receivedAt: Date) {
         guard isLoggingEnabled else { return }
 
-        let log = RequestLog(request: request, sentAt: sentAt, response: response, receivedAt: receivedAt)
-        if response != nil {
+        let maskedRequest = Self.maskedRequest(from: request)
+        let maskedResponse = Self.maskedResponse(from: response)
+
+        let log = RequestLog(request: maskedRequest, sentAt: sentAt, response: maskedResponse, receivedAt: receivedAt)
+        if maskedResponse != nil {
             // Remove previous requests marked as cancelled (`.first()` marks all request streams as cancelled)
             requests = requests.filter { item in
-                item.request != request &&
+                item.request != maskedRequest &&
                     item.sentAt != sentAt
             }
         } else {
             // If a Request already exists with same information, but with a `response`, just keep it and throw the new
             // one away
             guard !requests.contains(where: { item in
-                item.request == request && item.sentAt == sentAt
+                item.request == maskedRequest && item.sentAt == sentAt
             }) else {
                 return
             }
@@ -453,3 +510,5 @@ extension DebugLiveLogger {
     }
 }
 #endif
+
+// swiftlint:enable file_length

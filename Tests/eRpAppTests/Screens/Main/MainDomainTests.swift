@@ -22,6 +22,7 @@
 
 import Combine
 import ComposableArchitecture
+import ConcurrencyExtras
 import ConsentService
 @testable import eRpFeatures
 import eRpKit
@@ -30,6 +31,7 @@ import FeatureCardWall
 import FeatureHelpers
 @testable import IDP
 import Nimble
+import UIKit
 import XCTest
 
 @MainActor
@@ -44,6 +46,8 @@ final class MainDomainTests: XCTestCase {
     var mockPrescriptionRepository: PrescriptionRepositoryMock!
     var mockProfileDataWiper: ProfileSecureDataWiperMock!
     var mockProfileDataStore: ProfileDataStoreMock!
+    var mockUserSessionProvider: UserSessionProviderMock!
+    var mockLoginHandler: LoginHandlerMock!
 
     override func setUp() {
         super.setUp()
@@ -55,6 +59,14 @@ final class MainDomainTests: XCTestCase {
         mockPrescriptionRepository = PrescriptionRepositoryMock()
         mockProfileDataWiper = ProfileSecureDataWiperMock()
         mockProfileDataStore = ProfileDataStoreMock()
+        mockUserSessionProvider = UserSessionProviderMock()
+        mockLoginHandler = LoginHandlerMock()
+        mockUserSession.idpSessionLoginHandler = mockLoginHandler
+        mockUserSessionProvider.userSessionForUuidUUIDUserSessionReturnValue = mockUserSession
+        // Default every test to an authenticated session; individual tests override to simulate
+        // the not-authenticated / cancelled-login cases.
+        mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+            Just(.success(true)).eraseToAnyPublisher()
     }
 
     func testStore() -> TestStore {
@@ -75,6 +87,8 @@ final class MainDomainTests: XCTestCase {
             dependencies.serviceLocator = ServiceLocator()
             dependencies.profileSecureDataWiper = mockProfileDataWiper
             dependencies.profileDataStore = mockProfileDataStore
+            dependencies.userSessionProvider = mockUserSessionProvider
+            dependencies.apnsRegistrationService.isAuthorizationDenied = { false }
         }
     }
 
@@ -116,6 +130,64 @@ final class MainDomainTests: XCTestCase {
 
         await sut.send(.loadDeviceSecurityView)
         await sut.receive(.response(.loadDeviceSecurityViewReceived(nil)))
+    }
+
+    func testOSDeprecationNoticeAutoPresentedWhenNoDeviceSecurityWarningAndDue() async {
+        let sut = testStore()
+
+        mockDeviceSecurityManager.underlyingShowSystemSecurityWarning = Just(DeviceSecurityWarningType.none)
+            .eraseToAnyPublisher()
+        sut.dependencies.osDeprecationManager.shouldPresentNoticeAutomatically = { true }
+        sut.dependencies.osDeprecationManager.currentOSVersion = { "17" }
+        let markNoticeShownCallCount = LockIsolated(0)
+        sut.dependencies.osDeprecationManager.markNoticeShown = {
+            markNoticeShownCallCount.withValue { $0 += 1 }
+        }
+
+        await sut.send(.loadDeviceSecurityView)
+        await sut.receive(.response(.loadDeviceSecurityViewReceived(nil))) {
+            $0.destination = .osDeprecation(OSDeprecationDomain.State(version: "17"))
+        }
+        expect(markNoticeShownCallCount.value).to(equal(1))
+    }
+
+    func testOSDeprecationNoticeNotPresentedWhenNotDue() async {
+        let sut = testStore()
+
+        mockDeviceSecurityManager.underlyingShowSystemSecurityWarning = Just(DeviceSecurityWarningType.none)
+            .eraseToAnyPublisher()
+        sut.dependencies.osDeprecationManager.shouldPresentNoticeAutomatically = { false }
+
+        await sut.send(.loadDeviceSecurityView)
+        await sut.receive(.response(.loadDeviceSecurityViewReceived(nil)))
+    }
+
+    func testOSDeprecationNoticeSkippedWhenDeviceSecurityWarningPresent() async {
+        let sut = testStore()
+
+        let expectedWarning = DeviceSecurityWarningType.jailbreakDetected
+        mockDeviceSecurityManager.underlyingShowSystemSecurityWarning = Just(expectedWarning).eraseToAnyPublisher()
+        sut.dependencies.osDeprecationManager.shouldPresentNoticeAutomatically = { true }
+        let markNoticeShownCallCount = LockIsolated(0)
+        sut.dependencies.osDeprecationManager.markNoticeShown = {
+            markNoticeShownCallCount.withValue { $0 += 1 }
+        }
+
+        let deviceSecurityState = DeviceSecurityDomain.State(warningType: expectedWarning)
+        await sut.send(.loadDeviceSecurityView)
+        await sut.receive(.response(.loadDeviceSecurityViewReceived(deviceSecurityState))) {
+            $0.destination = .deviceSecurity(deviceSecurityState)
+        }
+        expect(markNoticeShownCallCount.value).to(equal(0))
+    }
+
+    func testOSDeprecationBannerTappedShowsModal() async {
+        let sut = testStore()
+        sut.dependencies.osDeprecationManager.currentOSVersion = { "17" }
+
+        await sut.send(.osDeprecationBannerTapped) {
+            $0.destination = .osDeprecation(OSDeprecationDomain.State(version: "17"))
+        }
     }
 
     func testWhenLoadingProfileWithError() async {
@@ -482,6 +554,397 @@ final class MainDomainTests: XCTestCase {
         await sut.receive(.response(.showUpdateAlertResponse(true)), timeout: .zero) { state in
             state.updateChecked = true
         }
+    }
+
+    // MARK: - A_27171 pushkey rotation hooks
+
+    func testTask_firesForcedUpdateCheckAndPushkeyReconciliation() async {
+        let reconcileAllCalled = LockIsolated(false)
+        let sut = withDependencies {
+            $0.pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded = {
+                reconcileAllCalled.setValue(true)
+            }
+            // `.task` also probes push onboarding; report it as already asked so this (exhaustive)
+            // test only sees the two effects it is about.
+            $0.pushNotificationRegistrationService.hasPresentedConsentAlert = { _ in true }
+        } operation: {
+            testStore()
+        }
+        sut.dependencies.updateChecker.isUpdateAvailable = {
+            false
+        }
+
+        await sut.send(.task)
+        await sut.receive(.checkForForcedUpdates)
+        await sut.receive(.reconcilePushNotificationRegistrations)
+        await sut.receive(.response(.showUpdateAlertResponse(false)), timeout: .zero) { state in
+            state.updateChecked = true
+        }
+        await sut.finish()
+
+        expect(reconcileAllCalled.value) == true
+    }
+
+    func testReconcilePushNotificationRegistrations_triggersReconcileAllPushkeysIfNeeded() async {
+        let reconcileAllCalled = LockIsolated(false)
+        let sut = withDependencies {
+            $0.pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded = {
+                reconcileAllCalled.setValue(true)
+            }
+        } operation: {
+            testStore()
+        }
+
+        await sut.send(.reconcilePushNotificationRegistrations)
+        await sut.finish()
+
+        expect(reconcileAllCalled.value) == true
+    }
+
+    func testPrescriptionListLoadSucceeded_triggersActiveProfileReconcile() async {
+        let capturedProfileId = LockIsolated<UUID?>(nil)
+        let sut = withDependencies {
+            $0.pushNotificationRegistrationService.reconcilePushkeyIfNeeded = { profileId in
+                capturedProfileId.setValue(profileId)
+                return nil
+            }
+        } operation: {
+            testStore()
+        }
+
+        await sut.send(.prescriptionList(action: .response(.loadRemotePrescriptionsAndSaveReceived(.value([]))))) {
+            $0.prescriptionListState.loadingState = .value([])
+        }
+        await sut.finish()
+
+        expect(capturedProfileId.value) == mockUserSession.profileId
+    }
+
+    // MARK: - Push-notification onboarding after first successful CardWall login
+
+    private func stubSilentLoadRemoteNotAuthenticated() {
+        mockPrescriptionRepository
+            .silentLoadRemoteForLocaleStringForProfileIdUUIDAnyPublisherPrescriptionRepositoryLoadRemoteResultPrescriptionRepositoryErrorReturnValue =
+            Just(PrescriptionRepositoryLoadRemoteResult.notAuthenticated)
+                .setFailureType(to: PrescriptionRepositoryError.self)
+                .eraseToAnyPublisher()
+    }
+
+    /// `.loadRemotePrescriptionsAndSave` merely accessing `environment` also resolves `drawerEvaluation`
+    /// even when unused, and `pushNotificationRegistrationService` has no safe out-of-the-box test
+    /// default either — both must be stubbed in the ambient scope *before* the TestStore is constructed
+    /// (mutating `sut.dependencies` afterwards does not reliably take effect for either).
+    private func withPushOnboardingTestDefaults<R>(
+        hasPresentedConsentAlert: @escaping @Sendable (UUID) -> Bool = { _ in false },
+        markConsentAlertPresented: @escaping @Sendable (UUID) -> Void = { _ in },
+        _ operation: () async -> R
+    ) async -> R {
+        await withDependencies {
+            $0.drawerEvaluation.showDrawerEvaluation = { .none }
+            $0.drawerEvaluation.showDrawerEvaluationOnRefresh = { .none }
+            $0.pushNotificationRegistrationService.hasPresentedConsentAlert = hasPresentedConsentAlert
+            $0.pushNotificationRegistrationService.markConsentAlertPresented = markConsentAlertPresented
+        } operation: {
+            await operation()
+        }
+    }
+
+    func testCardWallDismiss_loginSucceeded_firstTime_presentsConsentAlert() async {
+        let markedProfileId = LockIsolated<UUID?>(nil)
+        await withPushOnboardingTestDefaults(markConsentAlertPresented: { markedProfileId.setValue($0) }) {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(true)).eraseToAnyPublisher()
+
+            await sut.send(.destination(.dismiss))
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: true)))
+            await sut.receive(
+                .response(.presentPushNotificationOnboarding(profileId: profileId, authorizationDenied: false))
+            ) {
+                $0.destination = .alert(MainDomain.AlertStates.pushNotificationConsentAlert)
+            }
+            await sut.finish()
+            expect(markedProfileId.value) == profileId
+        }
+    }
+
+    func testCardWallDismiss_loginSucceeded_authorizationDenied_presentsSettingsAlert() async {
+        let markedProfileId = LockIsolated<UUID?>(nil)
+        await withPushOnboardingTestDefaults(markConsentAlertPresented: { markedProfileId.setValue($0) }) {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+            sut.dependencies.apnsRegistrationService.isAuthorizationDenied = { true }
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(true)).eraseToAnyPublisher()
+
+            await sut.send(.destination(.dismiss))
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: true)))
+            await sut.receive(
+                .response(.presentPushNotificationOnboarding(profileId: profileId, authorizationDenied: true))
+            ) {
+                $0.destination = .alert(MainDomain.AlertStates.pushNotificationSettingsAlert)
+            }
+            await sut.finish()
+            // OS permission denied: only the settings-redirect was shown, not the real consent question —
+            // must not be marked as "presented" so the real question still gets asked once fixed.
+            expect(markedProfileId.value).to(beNil())
+        }
+    }
+
+    func testCardWallDismiss_loginCancelled_doesNotPresentAlert() async {
+        let markedProfileId = LockIsolated<UUID?>(nil)
+        await withPushOnboardingTestDefaults(markConsentAlertPresented: { markedProfileId.setValue($0) }) {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(false)).eraseToAnyPublisher()
+
+            await sut.send(.destination(.dismiss))
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: false)))
+            await sut.finish()
+            // Not authenticated: the shared "already asked" flag must not be touched.
+            expect(markedProfileId.value).to(beNil())
+        }
+    }
+
+    func testCardWallDismiss_alreadyAskedForProfile_doesNotAskAgain() async {
+        // Shares the same "asked once" flag as the Settings-screen consent prompt — simulate that it
+        // was already presented (there or here, doesn't matter which).
+        await withPushOnboardingTestDefaults(hasPresentedConsentAlert: { _ in true }) {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+
+            await sut.send(.destination(.dismiss))
+            await sut.finish()
+            // No `.cardWallAuthenticationChecked` is received: the profile was already asked, so the
+            // async isAuthenticated() probe is skipped entirely.
+            expect(self.mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverCalled) == false
+        }
+    }
+
+    func testExtAuthPendingHide_loginSucceeded_firstTime_presentsConsentAlert() async {
+        await withPushOnboardingTestDefaults {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(true)).eraseToAnyPublisher()
+
+            await sut.send(.extAuthPending(action: .hide))
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: true)))
+            await sut.receive(
+                .response(.presentPushNotificationOnboarding(profileId: profileId, authorizationDenied: false))
+            ) {
+                $0.destination = .alert(MainDomain.AlertStates.pushNotificationConsentAlert)
+            }
+            await sut.finish()
+        }
+    }
+
+    func testCardWallDelegateClose_extAuthHandoff_doesNotProbeOrPresentAlert() async {
+        await withPushOnboardingTestDefaults {
+            stubSilentLoadRemoteNotAuthenticated()
+            let profileId = mockUserSession.profileId
+            let sut = testStore(for: .init(
+                destination: .cardWall(.init(isNFCReady: true, profileId: profileId)),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+            sut.exhaustivity = .off(showSkippedAssertions: false)
+
+            // `.cardWall(.delegate(.close))` is only sent for the external-authenticator hand-off
+            // (opening Safari), never a completed login — this must not trigger an authentication
+            // probe or alert.
+            await sut.send(.destination(.presented(.cardWall(.delegate(.close)))))
+            await sut.finish()
+            expect(self.mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverCalled) == false
+        }
+    }
+
+    // MARK: - Push onboarding on app open (already authenticated at launch)
+
+    func testTask_authenticated_firstTime_presentsConsentAlert() async {
+        let markedProfileId = LockIsolated<UUID?>(nil)
+        let reconcileAllCalled = LockIsolated(false)
+        await withPushOnboardingTestDefaults(markConsentAlertPresented: { markedProfileId.setValue($0) }) {
+            let profileId = mockUserSession.profileId
+            let sut = withDependencies {
+                $0.pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded = {
+                    reconcileAllCalled.setValue(true)
+                }
+            } operation: {
+                testStore()
+            }
+            sut.dependencies.updateChecker.isUpdateAvailable = { false }
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(true)).eraseToAnyPublisher()
+
+            await sut.send(.task)
+            // The two pre-existing `.task` effects, unaffected by the push onboarding probe.
+            await sut.receive(.checkForForcedUpdates)
+            await sut.receive(.reconcilePushNotificationRegistrations)
+            await sut.receive(.response(.showUpdateAlertResponse(false))) { state in
+                state.updateChecked = true
+            }
+            // The profile was authenticated before the app was even started, so the probe reports
+            // `true` without any card wall involvement.
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: true)))
+            await sut.receive(
+                .response(.presentPushNotificationOnboarding(profileId: profileId, authorizationDenied: false))
+            ) { state in
+                state.destination = .alert(MainDomain.AlertStates.pushNotificationConsentAlert)
+            }
+            await sut.finish()
+
+            expect(markedProfileId.value) == profileId
+            expect(reconcileAllCalled.value) == true
+        }
+    }
+
+    func testTask_alreadyPresented_doesNotPresentAlert() async {
+        let markConsentAlertPresentedCalled = LockIsolated(false)
+        let reconcileAllCalled = LockIsolated(false)
+        await withPushOnboardingTestDefaults(
+            hasPresentedConsentAlert: { _ in true },
+            markConsentAlertPresented: { _ in markConsentAlertPresentedCalled.setValue(true) }
+        ) {
+            let sut = withDependencies {
+                $0.pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded = {
+                    reconcileAllCalled.setValue(true)
+                }
+            } operation: {
+                testStore()
+            }
+            sut.dependencies.updateChecker.isUpdateAvailable = { false }
+
+            await sut.send(.task)
+            await sut.receive(.checkForForcedUpdates)
+            await sut.receive(.reconcilePushNotificationRegistrations)
+            await sut.receive(.response(.showUpdateAlertResponse(false))) { state in
+                state.updateChecked = true
+            }
+            // Nothing else: `checkFirstLoginPushOnboarding` returns `.none` for a profile that was
+            // already asked, so no authentication probe is even started.
+            await sut.finish()
+
+            expect(self.mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverCalled) == false
+            expect(markConsentAlertPresentedCalled.value) == false
+            expect(reconcileAllCalled.value) == true
+        }
+    }
+
+    func testTask_notAuthenticated_doesNotPresentAlert() async {
+        let markConsentAlertPresentedCalled = LockIsolated(false)
+        await withPushOnboardingTestDefaults(
+            markConsentAlertPresented: { _ in markConsentAlertPresentedCalled.setValue(true) }
+        ) {
+            let profileId = mockUserSession.profileId
+            let sut = withDependencies {
+                $0.pushNotificationRegistrationService.reconcileAllPushkeysIfNeeded = {}
+            } operation: {
+                testStore()
+            }
+            sut.dependencies.updateChecker.isUpdateAvailable = { false }
+            mockLoginHandler.isAuthenticatedAnyPublisherResultBoolLoginHandlerErrorNeverReturnValue =
+                Just(.success(false)).eraseToAnyPublisher()
+
+            await sut.send(.task)
+            await sut.receive(.checkForForcedUpdates)
+            await sut.receive(.reconcilePushNotificationRegistrations)
+            await sut.receive(.response(.showUpdateAlertResponse(false))) { state in
+                state.updateChecked = true
+            }
+            // The probe runs but reports "not logged in", which ends the chain: no
+            // `presentPushNotificationOnboarding`, no alert, nothing marked as asked.
+            await sut.receive(.response(.cardWallAuthenticationChecked(profileId: profileId, isAuthenticated: false)))
+            await sut.finish()
+
+            expect(markConsentAlertPresentedCalled.value) == false
+        }
+    }
+
+    func testPushNotificationConfirmEnable_registersAndSubscribesAllChannels() async {
+        let profileId = mockUserSession.profileId
+        let calledProfileId = LockIsolated<UUID?>(nil)
+
+        await withDependencies {
+            $0.pushNotificationRegistrationService.registerAndSubscribeAllChannels = { id in
+                calledProfileId.setValue(id)
+                return .registeredAndSubscribed
+            }
+        } operation: {
+            let sut = testStore(for: .init(
+                destination: .alert(MainDomain.AlertStates.pushNotificationConsentAlert),
+                prescriptionListState: .init(),
+                horizontalProfileSelectionState: .init()
+            ))
+
+            await sut.send(.destination(.presented(.alert(.pushNotificationConfirmEnable)))) {
+                $0.destination = nil
+            }
+        }
+        expect(calledProfileId.value) == profileId
+    }
+
+    func testPushNotificationDecline_dismissesAlert() async {
+        let sut = testStore(for: .init(
+            destination: .alert(MainDomain.AlertStates.pushNotificationConsentAlert),
+            prescriptionListState: .init(),
+            horizontalProfileSelectionState: .init()
+        ))
+
+        await sut.send(.destination(.presented(.alert(.pushNotificationDecline)))) {
+            $0.destination = nil
+        }
+    }
+
+    func testPushNotificationOpenSettings_opensSystemSettingsURL() async {
+        let openedURL = LockIsolated<URL?>(nil)
+        let sut = testStore(for: .init(
+            destination: .alert(MainDomain.AlertStates.pushNotificationSettingsAlert),
+            prescriptionListState: .init(),
+            horizontalProfileSelectionState: .init()
+        ))
+
+        sut.dependencies.openURLHandler.open = { url in
+            openedURL.setValue(url)
+            return true
+        }
+
+        await sut.send(.destination(.presented(.alert(.pushNotificationOpenSettings)))) {
+            $0.destination = nil
+        }
+        expect(openedURL.value?.absoluteString) == UIApplication.openSettingsURLString
     }
 }
 

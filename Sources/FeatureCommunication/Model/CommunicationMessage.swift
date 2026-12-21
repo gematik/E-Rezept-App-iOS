@@ -26,13 +26,14 @@ import eRpKit
 import eRpResources
 import Foundation
 import Pharmacy
+import UIKit
 
-enum CommunicationMessage: Identifiable, Equatable {
+public enum CommunicationMessage: Identifiable, Equatable {
     case order(Order)
     case internalCommunication(InternalCommunication)
     case euOrder(EuOrder)
 
-    var id: String {
+    public var id: String {
         switch self {
         case let .order(order):
             return order.id
@@ -58,13 +59,89 @@ enum CommunicationMessage: Identifiable, Equatable {
         switch self {
         case let .order(order):
             return order.timelineEntries
-        case let .internalCommunication(message):
-            return message.messages.compactMap { message in
-                TimelineEntry.internalCommunication(message)
-            }
+        case .internalCommunication:
+            return []
         case let .euOrder(euOrder):
             return euOrder.timelineEntries
         }
+    }
+
+    /// Builds the `InternalMessageTile` payload for a single internal message: a sparkles icon for
+    /// the welcome note (version `0.0.0`), otherwise a centered version chip, and the markdown text.
+    static func internalCommunicationPayload(from message: InternalCommunication.Message) -> InternalMessageTile
+        .Payload {
+        let header: InternalMessageTile.Payload.Header
+        if message.version == "0.0.0" {
+            header = .icon
+        } else {
+            header = .chip(L10n.internMsgChangeLogChip(message.version).text)
+        }
+
+        return .init(
+            timestamp: message.timestamp,
+            header: header,
+            title: nil,
+            text: internalCommunicationText(from: message)
+        )
+    }
+
+    private static func internalCommunicationText(from message: InternalCommunication.Message) -> AttributedString {
+        guard var attributedString = (try? AttributedString(
+            markdown: message.text,
+            options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )), message.id != "1" else {
+            return AttributedString(message.text)
+        }
+        let paragraphStyle = NSMutableParagraphStyle()
+        let text = NSMutableAttributedString(attributedString)
+        text.enumerateAttributes(in: NSRange(location: 0, length: text.length),
+                                 options: [.reverse]) { attributes, range, _ in
+            var newAttributes = attributes
+            if let presentationIntents = attributes[.presentationIntentAttributeName] as? PresentationIntent {
+                var insertThingy = ""
+                for presentationIntent in presentationIntents.components {
+                    switch presentationIntent.kind {
+                    case .paragraph:
+                        break
+                    case .orderedList:
+                        break
+                    case .unorderedList:
+                        insertThingy = "\n-. "
+                        paragraphStyle.firstLineHeadIndent = 10.0
+                        paragraphStyle.headIndent = 28.5
+
+                        newAttributes[.paragraphStyle] = paragraphStyle
+                    case let .listItem(ordinal: index):
+                        // For formatting the first listItem needs two \n
+                        if index == 1 {
+                            insertThingy = "\n\n\(index). "
+                        } else {
+                            insertThingy = "\n\(index). "
+                        }
+                        // 1. Zeile
+                        paragraphStyle.firstLineHeadIndent = 10.0
+                        // n. Zeile
+                        paragraphStyle.headIndent = 28.5
+
+                        paragraphStyle.paragraphSpacingBefore = 0.0
+                        paragraphStyle.paragraphSpacing = 0.0
+                        paragraphStyle.lineBreakMode = .byWordWrapping
+                        paragraphStyle
+                            .tabStops = [NSTextTab(textAlignment: .left, location: 20.0, options: [:])]
+
+                        newAttributes[.paragraphStyle] = paragraphStyle
+                    default:
+                        break
+                    }
+                }
+                text.insert(NSAttributedString(string: insertThingy), at: range.location)
+                text.setAttributes(
+                    newAttributes,
+                    range: NSRange(location: range.location, length: range.length + insertThingy.count)
+                )
+            }
+        }
+        return attributedString
     }
 
     var latestMessage: AttributedString {
@@ -115,6 +192,33 @@ enum CommunicationMessage: Identifiable, Equatable {
             return message.latestUpdate?.fhirFormattedString(with: .yearMonthDayTimeMilliSeconds) ?? ""
         case let .euOrder(euOrder):
             return euOrder.lastUpdated
+        }
+    }
+
+    /// `true` once the user marked this message as completed.
+    var isArchived: Bool {
+        switch self {
+        case let .order(order):
+            return order.isArchived
+        case let .internalCommunication(message):
+            return message.isArchived
+        case let .euOrder(euOrder):
+            return euOrder.isArchived
+        }
+    }
+
+    /// Marks this message as completed or open again.
+    mutating func setArchived(_ isArchived: Bool) {
+        switch self {
+        case var .order(order):
+            order.setArchived(isArchived)
+            self = .order(order)
+        case var .internalCommunication(message):
+            message.isArchived = isArchived
+            self = .internalCommunication(message)
+        case var .euOrder(euOrder):
+            euOrder.setArchived(isArchived)
+            self = .euOrder(euOrder)
         }
     }
 

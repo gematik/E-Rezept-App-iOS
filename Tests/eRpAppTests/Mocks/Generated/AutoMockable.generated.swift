@@ -1243,6 +1243,28 @@ public class ErxRemoteDataStoreMock: ErxRemoteDataStore {
         }
     }
 
+    //MARK: - sendCommunication
+
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount = 0
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCalled: Bool {
+        return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount > 0
+    }
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedArguments: (order: ErxTaskOrder, profileId: UUID)?
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedInvocations: [(order: ErxTaskOrder, profileId: UUID)] = []
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReturnValue: AnyPublisher<ErxTaskOrder, RemoteStoreError>!
+    public var sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure: ((ErxTaskOrder, UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError>)?
+
+    public func sendCommunication(order: ErxTaskOrder, profileId: UUID) -> AnyPublisher<ErxTaskOrder, RemoteStoreError> {
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorCallsCount += 1
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedArguments = (order: order, profileId: profileId)
+        sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReceivedInvocations.append((order: order, profileId: profileId))
+        if let sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure = sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure {
+            return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorClosure(order, profileId)
+        } else {
+            return sendCommunicationOrderErxTaskOrderProfileIdUUIDAnyPublisherErxTaskOrderRemoteStoreErrorReturnValue
+        }
+    }
+
     //MARK: - listAllCommunications
 
     public var listAllCommunicationsAfterReferenceDateStringForProfileErxTaskCommunicationProfileProfileIdUUIDAnyPublisherErxTaskCommunicationRemoteStoreErrorCallsCount = 0
@@ -3033,6 +3055,11 @@ public class UserDataStoreMock: UserDataStore {
         set(value) { underlyingReadInternalCommunications = value }
     }
     public var underlyingReadInternalCommunications: (AnyPublisher<[String], Never>)!
+    public var archivedInternalCommunications: AnyPublisher<[String], Never> {
+        get { return underlyingArchivedInternalCommunications }
+        set(value) { underlyingArchivedInternalCommunications = value }
+    }
+    public var underlyingArchivedInternalCommunications: (AnyPublisher<[String], Never>)!
     public var hideWelcomeMessage: AnyPublisher<Bool, Never> {
         get { return underlyingHideWelcomeMessage }
         set(value) { underlyingHideWelcomeMessage = value }
@@ -3226,6 +3253,23 @@ public class UserDataStoreMock: UserDataStore {
         markInternalCommunicationAsReadMessageIdStringVoidReceivedMessageId = messageId
         markInternalCommunicationAsReadMessageIdStringVoidReceivedInvocations.append(messageId)
         markInternalCommunicationAsReadMessageIdStringVoidClosure?(messageId)
+    }
+
+    //MARK: - setInternalCommunication
+
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount = 0
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidCalled: Bool {
+        return setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount > 0
+    }
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedArguments: (messageId: String, isArchived: Bool)?
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedInvocations: [(messageId: String, isArchived: Bool)] = []
+    public var setInternalCommunicationMessageIdStringIsArchivedBoolVoidClosure: ((String, Bool) -> Void)?
+
+    public func setInternalCommunication(messageId: String, isArchived: Bool) {
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidCallsCount += 1
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedArguments = (messageId: messageId, isArchived: isArchived)
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidReceivedInvocations.append((messageId: messageId, isArchived: isArchived))
+        setInternalCommunicationMessageIdStringIsArchivedBoolVoidClosure?(messageId, isArchived)
     }
 
     //MARK: - set

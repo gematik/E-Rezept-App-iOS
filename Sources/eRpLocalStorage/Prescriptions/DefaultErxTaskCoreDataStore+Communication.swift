@@ -130,6 +130,8 @@ extension DefaultErxTaskCoreDataStore {
             .eraseToAnyPublisher()
     }
 
+    // swiftlint:disable function_body_length
+
     /// Creates or updates the passes sequence of `ErxTaskCommunication`s
     /// - Parameter profileId: The profile identifier to which the item belongs to or nil if all data should be
     /// considered
@@ -148,9 +150,14 @@ extension DefaultErxTaskCoreDataStore {
                 )
 
                 if let updatedCommunicationEntity = try? moc.fetch(request).first {
-                    // when doing update, only update property isRead and only if it changes to true
+                    // only update property isRead if it changes to true
                     if !updatedCommunicationEntity.isRead {
                         updatedCommunicationEntity.isRead = erxTaskCommunication.isRead
+                    }
+                    // isArchived travels in both directions, since a message can be marked as
+                    // completed and then be reopened again
+                    if let archived = erxTaskCommunication.archived {
+                        updatedCommunicationEntity.isArchived = archived
                     }
                     return updatedCommunicationEntity
                 } else {
@@ -196,6 +203,8 @@ extension DefaultErxTaskCoreDataStore {
             }
         }
     }
+
+    // swiftlint:enable function_body_length
 
     private func fetchCommunication(of profileId: UUID?,
                                     for profile: ErxTask.Communication.Profile,

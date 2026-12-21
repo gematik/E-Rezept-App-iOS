@@ -21,9 +21,12 @@
 //
 
 import ComposableArchitecture
+import ConcurrencyExtras
 @testable import eRpFeatures
 import eRpKit
 import Nimble
+import UIKit
+import UserNotifications
 import XCTest
 
 @MainActor
@@ -139,6 +142,130 @@ final class MedicationReminderSetupDomainTests: XCTestCase {
             state.medicationSchedule.end = medicationScheduleWithFutureStartDate.start
         }
         await sut.finish()
+    }
+
+    // MARK: - Notification authorization
+
+    private func inactiveScheduleState() -> MedicationReminderSetupDomain.State {
+        var schedule = Fixtures.medicationScheduleZeroEntries
+        schedule.isActive = false
+        return .init(medicationSchedule: schedule)
+    }
+
+    func testOnAppear_whenDenied_setsNotificationsDisabled() async {
+        let store = TestStore(initialState: inactiveScheduleState()) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .denied }
+        }
+
+        // No alert on appear — only the display flag is set, so the toggle reads as "off".
+        await store.send(.onAppear)
+        await store.receive(.notificationsDisabledChanged(true)) { state in
+            state.notificationsDisabled = true
+        }
+    }
+
+    func testOnAppear_whenAuthorized_clearsNotificationsDisabled() async {
+        var state = inactiveScheduleState()
+        state.notificationsDisabled = true
+        let store = TestStore(initialState: state) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .authorized }
+        }
+
+        await store.send(.onAppear)
+        await store.receive(.notificationsDisabledChanged(false)) { state in
+            state.notificationsDisabled = false
+        }
+    }
+
+    func testActiveToggled_on_whenDenied_showsAlertAndStaysOff() async {
+        let store = TestStore(initialState: inactiveScheduleState()) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .denied }
+        }
+
+        // Pessimistic: state does not change until authorization is resolved. Denied → shown off + alert.
+        await store.send(.activeToggled(true))
+        await store.receive(.notificationsDenied) { state in
+            state.notificationsDisabled = true
+            state.alert = MedicationReminderSetupDomain.notificationsDisabledAlert
+        }
+    }
+
+    func testActiveToggled_on_whenAuthorized_activates() async {
+        let store = TestStore(initialState: inactiveScheduleState()) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .authorized }
+        }
+
+        await store.send(.activeToggled(true))
+        await store.receive(.activationAuthorizationResolved(granted: true)) { state in
+            state.medicationSchedule.isActive = true
+        }
+    }
+
+    func testActiveToggled_on_whenNotDetermined_granted_activates() async {
+        let store = TestStore(initialState: inactiveScheduleState()) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .notDetermined }
+            dependencies.userNotificationAuthorization.request = { _ in true }
+        }
+
+        await store.send(.activeToggled(true))
+        await store.receive(.activationAuthorizationResolved(granted: true)) { state in
+            state.medicationSchedule.isActive = true
+        }
+    }
+
+    func testActiveToggled_on_whenNotDetermined_deniedAtPrompt_staysOffNoAlert() async {
+        let store = TestStore(initialState: inactiveScheduleState()) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.userNotificationAuthorization.status = { .notDetermined }
+            dependencies.userNotificationAuthorization.request = { _ in false }
+        }
+
+        await store.send(.activeToggled(true))
+        // Denied at the system prompt → shown as off (no alert); a retry hits the `.denied` branch.
+        await store.receive(.activationAuthorizationResolved(granted: false)) { state in
+            state.notificationsDisabled = true
+        }
+    }
+
+    func testActiveToggled_off_deactivates() async {
+        // Fixtures.medicationScheduleZeroEntries is active.
+        let store = TestStore(initialState: .init(medicationSchedule: Fixtures.medicationScheduleZeroEntries)) {
+            MedicationReminderSetupDomain()
+        }
+
+        await store.send(.activeToggled(false)) { state in
+            state.medicationSchedule.isActive = false
+        }
+    }
+
+    func testOpenSettings_opensSystemSettingsURL() async {
+        let openedURL = LockIsolated<URL?>(nil)
+        var state = inactiveScheduleState()
+        state.alert = MedicationReminderSetupDomain.notificationsDisabledAlert
+        let store = TestStore(initialState: state) {
+            MedicationReminderSetupDomain()
+        } withDependencies: { dependencies in
+            dependencies.openURLHandler.open = { url in
+                openedURL.setValue(url)
+                return true
+            }
+        }
+
+        await store.send(.alert(.presented(.openSettings))) { state in
+            state.alert = nil // dismissed automatically after the button action
+        }
+        expect(openedURL.value?.absoluteString) == UIApplication.openSettingsURLString
     }
 }
 
